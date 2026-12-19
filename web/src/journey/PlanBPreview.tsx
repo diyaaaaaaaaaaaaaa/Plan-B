@@ -1,5 +1,5 @@
 import { PlanBPanel } from './PlanBPanel';
-import { samplePlanB } from './planb.sample';
+import { sampleRoutes, samplePlanB } from './planb.sample';
 import './journey.css';
 
 const NAMES: Record<string, string> = { NDLS: 'New Delhi', LKO: 'Lucknow Charbagh' };
@@ -18,6 +18,11 @@ export function PlanBPreview() {
           planB={samplePlanB}
           now={Date.parse('2026-12-19T07:30:00Z')}
           name={(c) => NAMES[c] ?? c}
+          loadRoute={async (t) => {
+            const r = sampleRoutes[t];
+            if (!r) throw new Error(`no route recorded for ${t}`);
+            return r;
+          }}
         />
       </main>
     </div>

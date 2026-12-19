@@ -689,3 +689,34 @@ select:focus-visible {
   border-radius: 0.5rem;
   padding: 0.5rem 0.8rem;
 }
+
+/* ---- Route map (B6) ---- */
+.pb-map {
+  margin: 0.5rem 0;
+}
+.rm-map {
+  height: 18rem;
+  border-radius: 0.6rem;
+  overflow: hidden;
+  border: 1px solid #d5dde3;
+  margin-top: 0.5rem;
+}
+@media (min-width: 40rem) {
+  .rm-map {
+    height: 24rem;
+  }
+}
+.rm-pin {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px #1b4f8a;
+  cursor: pointer;
+}
+.rm-board {
+  background: #1f6f43;
+}
+.rm-alight {
+  background: #9b1c1c;
+}

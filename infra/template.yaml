@@ -57,6 +57,11 @@ Parameters:
     Default: ''
     Description: Twilio Content template SID (HX...) used in template mode; empty means WhatsApp alerts fall back to email
 
+  MapReferrers:
+    Type: CommaDelimitedList
+    Default: http://localhost:5173/*
+    Description: Web origins allowed to use the Amazon Location map key (add the Amplify URL later)
+
 Conditions:
   MakeBudget: !Equals [!Ref CreateBudget, 'true']
   RecorderOn: !Equals [!Ref RecorderEnabled, 'true']
@@ -547,6 +552,18 @@ Resources:
       LogGroupName: !Sub /aws/lambda/${EmailOptOutFunction}
       RetentionInDays: 14
 
+  # Route map (B6): Amazon Location Maps API key. Browser-side by design, locked to MapReferrers.
+  MapsApiKey:
+    Type: AWS::Location::APIKey
+    Properties:
+      KeyName: !Sub fogmode-${Stage}-maps
+      Description: Fog Mode web route map tiles
+      NoExpiry: true
+      Restrictions:
+        AllowActions: ['geo-maps:*']
+        AllowResources: [!Sub 'arn:${AWS::Partition}:geo-maps:${AWS::Region}::provider/default']
+        AllowReferers: !Ref MapReferrers
+
 Outputs:
   UserPoolId:
     Value: !Ref UserPool
@@ -566,3 +583,6 @@ Outputs:
   TwilioWebhookUrl:
     Description: Paste into Twilio Console > Try out WhatsApp > Inbound > Auto-Reply > Custom
     Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com/twilio/inbound
+  MapsApiKeyName:
+    Description: Read the browser key with `aws location describe-key --key-name <this> --query Key` into web/.env.local VITE_MAP_API_KEY
+    Value: !Ref MapsApiKey

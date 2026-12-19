@@ -1,7 +1,7 @@
 // SAMPLE Plan B for the dev preview, built ONLY from our recorded API responses in /fixtures.
 // Times, seats, fares, platform, coach formation and stops are real; the scores are placeholders
 // until Track A's ranking (A4) exists, and the preview page says so.
-import type { PlanB, PlanBOption, SourceAge } from '@fogmode/core';
+import type { GeoJsonFeature, PlanB, PlanBOption, RouteResponse, SourceAge } from '@fogmode/core';
 import availability12420 from '../../../fixtures/irctcdev/availability_12420.json';
 import between from '../../../fixtures/railradar/between_NDLS_LKO.json';
 import coach12420 from '../../../fixtures/railradar/coach_position_12420_NDLS.json';
@@ -98,4 +98,19 @@ export const samplePlanB: PlanB = {
       why: ['Overnight: arrives next morning.'],
     }),
   ],
+};
+
+/** Real RailRadar route (GeoJSON line + stop coordinates) for 12420; the only route we recorded. */
+export const sampleRoutes: Record<string, RouteResponse> = {
+  '12420': {
+    trainNo: '12420',
+    // JSON imports type coordinates as number[][]; the recorded file is a GeoJSON LineString Feature.
+    geometry: route12420.body.data.geojson as unknown as GeoJsonFeature,
+    stops: route12420.body.data.stops.map((s) => ({
+      code: s.code,
+      name: s.name,
+      lat: s.lat,
+      lng: s.lng,
+    })),
+  },
 };

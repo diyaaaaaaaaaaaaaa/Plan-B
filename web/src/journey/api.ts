@@ -5,6 +5,7 @@ import type {
   ListJourneysResponse,
   ReplayAction,
   ReplaySpeed,
+  RouteResponse,
   SetReplayResponse,
 } from '@fogmode/core';
 import { idToken } from '../auth';
@@ -48,5 +49,10 @@ export const createJourney = (r: CreateJourneyRequest) =>
   call<CreateJourneyResponse>('POST', '/journeys', r);
 export const stopJourney = (id: string) =>
   call<void>('DELETE', `/journeys/${encodeURIComponent(id)}`);
+export const getRoute = (id: string, trainNo: string) =>
+  call<RouteResponse>(
+    'GET',
+    `/journeys/${encodeURIComponent(id)}/planb/${encodeURIComponent(trainNo)}/route`,
+  );
 export const setReplay = (id: string, b: { action?: ReplayAction; speed?: ReplaySpeed }) =>
   call<SetReplayResponse>('POST', `/journeys/${encodeURIComponent(id)}/replay`, b);

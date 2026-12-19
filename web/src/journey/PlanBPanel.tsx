@@ -1,9 +1,61 @@
-import type { PlanB, PlanBOption } from '@fogmode/core';
+import { lazy, Suspense, useState } from 'react';
+import type { PlanB, PlanBOption, RouteResponse } from '@fogmode/core';
 import { istDateTime, istTime } from './format';
 import { cheapestFare, dayShift, durationLabel, SCORE_PARTS, scorePct, seatTone } from './planb';
 import { SourceAge } from './SourceAge';
 
-function Card({ o, now, name }: { o: PlanBOption; now: number; name: (code: string) => string }) {
+// MapLibre is only downloaded when someone opens a map.
+const RouteMap = lazy(() => import('./RouteMap').then((m) => ({ default: m.RouteMap })));
+const MAP_KEY = import.meta.env.VITE_MAP_API_KEY as string | undefined;
+export type RouteLoader = (trainNo: string) => Promise<RouteResponse>;
+
+function MapToggle({ o, load }: { o: PlanBOption; load: RouteLoader }) {
+  const [open, setOpen] = useState(false);
+  const [route, setRoute] = useState<RouteResponse | null>(null);
+  const [error, setError] = useState('');
+  const toggle = async () => {
+    if (open) return setOpen(false);
+    setOpen(true);
+    if (!route)
+      try {
+        setRoute(await load(o.trainNo));
+        setError('');
+      } catch (e) {
+        setError((e as Error).message);
+      }
+  };
+  return (
+    <div className="pb-map">
+      <button className="ghost" onClick={toggle} aria-expanded={open}>
+        {open ? 'Hide route map' : 'Show route on map'}
+      </button>
+      {open &&
+        (!MAP_KEY ? (
+          <p className="muted small">The map is not set up here (no map key).</p>
+        ) : error ? (
+          <p className="error small">Could not load the route: {error}</p>
+        ) : !route ? (
+          <p className="muted small">Loading route…</p>
+        ) : (
+          <Suspense fallback={<p className="muted small">Loading map…</p>}>
+            <RouteMap route={route} boardAt={o.boardAt} alightAt={o.alightAt} apiKey={MAP_KEY} />
+          </Suspense>
+        ))}
+    </div>
+  );
+}
+
+function Card({
+  o,
+  now,
+  name,
+  loadRoute,
+}: {
+  o: PlanBOption;
+  now: number;
+  name: (code: string) => string;
+  loadRoute?: RouteLoader;
+}) {
   const cheap = cheapestFare(o.fares);
   const shift = dayShift(o.departure.projected, o.arrival.projected);
   return (
@@ -148,6 +200,8 @@ function Card({ o, now, name }: { o: PlanBOption; now: number; name: (code: stri
         </details>
       )}
 
+      {loadRoute && <MapToggle o={o} load={loadRoute} />}
+
       <a className="pb-book" href={o.bookUrl} target="_blank" rel="noopener noreferrer">
         Book on IRCTC ↗
       </a>
@@ -160,10 +214,13 @@ export function PlanBPanel({
   planB,
   now,
   name = (c) => c,
+  loadRoute,
 }: {
   planB: PlanB;
   now: number;
   name?: (code: string) => string;
+  /** Fetches a train's route for the map; omit to hide the map button. */
+  loadRoute?: RouteLoader;
 }) {
   const options = [...planB.options].sort((a, b) => a.rank - b.rank);
   return (
@@ -176,7 +233,7 @@ export function PlanBPanel({
       </p>
       <ol className="pb-list">
         {options.map((o) => (
-          <Card key={o.trainNo} o={o} now={now} name={name} />
+          <Card key={o.trainNo} o={o} now={now} name={name} loadRoute={loadRoute} />
         ))}
       </ol>
     </section>

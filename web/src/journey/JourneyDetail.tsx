@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { GetJourneyResponse, LegSnapshot, ReplayClock } from '@fogmode/core';
-import { getJourney, stopJourney } from './api';
+import { getJourney, getRoute, stopJourney } from './api';
 import {
   ageLabel,
   connectionSummary,
@@ -203,7 +203,12 @@ export function JourneyDetail({ id }: { id: string }) {
       )}
 
       {data.planB && data.planB.options.length > 0 ? (
-        <PlanBPanel planB={data.planB} now={now} name={nm} />
+        <PlanBPanel
+          planB={data.planB}
+          now={now}
+          name={nm}
+          loadRoute={(trainNo) => getRoute(j.id, trainNo)}
+        />
       ) : (
         latest &&
         latest.state !== 'SAFE' && (
