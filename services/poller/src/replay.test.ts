@@ -123,7 +123,11 @@ function setup(j: Journey = JOURNEY, state?: ReplayState) {
     save: async (_i, r) => {
       snaps.push(r.snapshot);
       const d = r.reading.leg1.delayMinutes;
-      if (d !== null) readings.push({ at: Date.parse(r.reading.at), delayMinutes: d });
+      if (d !== null)
+        readings.push({
+          at: Date.parse(r.reading.leg1.lastReportedAt ?? r.reading.at),
+          delayMinutes: d,
+        });
       hyst = r.hysteresis;
       st.meta = { ...st.meta, ...r.meta };
       st.journey = { ...st.journey, currentState: r.snapshot.state, currentStateAt: r.snapshot.at };

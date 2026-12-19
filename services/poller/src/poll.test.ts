@@ -17,6 +17,7 @@ import {
   recipientsFor,
   shortTerminated,
   startMonitoring,
+  withCurrentReading,
   type PollDeps,
   type PollMeta,
   type PollStore,
@@ -124,7 +125,10 @@ function setup(opts: {
     save: async (_id, r) => {
       saved.push({ snapshot: r.snapshot, reading: r.reading });
       if (r.reading.leg1.delayMinutes !== null)
-        readings.push({ at: Date.parse(r.reading.at), delayMinutes: r.reading.leg1.delayMinutes });
+        readings.push({
+          at: Date.parse(r.reading.leg1.lastReportedAt ?? r.reading.at),
+          delayMinutes: r.reading.leg1.delayMinutes,
+        });
       hyst = r.hysteresis;
       state.meta = { ...state.meta, ...r.meta };
       state.journey = {
@@ -385,6 +389,36 @@ describe('pollJourney: lifecycle', () => {
     await startMonitoring(t.deps, 'j1');
     expect(t.schedule[0]).toMatchObject({ rateMin: 30, startMs: undefined });
     expect(t.saved).toHaveLength(1);
+  });
+});
+
+describe('withCurrentReading', () => {
+  it('does not add a point when the same report is polled again', () => {
+    const stored = [
+      { at: 1, delayMinutes: 5 },
+      { at: 2, delayMinutes: 9 },
+      { at: 2, delayMinutes: 9 },
+      { at: 2, delayMinutes: 9 },
+    ];
+    expect(withCurrentReading(stored, { at: 2, delayMinutes: 9 })).toEqual([
+      { at: 1, delayMinutes: 5 },
+      { at: 2, delayMinutes: 9 },
+    ]);
+  });
+  it('appends a newer report, keeps the two latest distinct, and replaces a revised value', () => {
+    const stored = [
+      { at: 1, delayMinutes: 5 },
+      { at: 2, delayMinutes: 9 },
+      { at: 3, delayMinutes: 12 },
+    ];
+    expect(withCurrentReading(stored, { at: 4, delayMinutes: 20 }).map((r) => r.at)).toEqual([
+      2, 3, 4,
+    ]);
+    expect(withCurrentReading(stored, { at: 3, delayMinutes: 14 })).toEqual([
+      { at: 2, delayMinutes: 9 },
+      { at: 3, delayMinutes: 14 },
+    ]);
+    expect(withCurrentReading(stored, null).map((r) => r.at)).toEqual([2, 3]);
   });
 });
 

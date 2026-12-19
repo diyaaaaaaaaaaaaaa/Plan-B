@@ -164,6 +164,27 @@ const stopOf = (s: Schedule, code: string) => s.stops.find((x) => x.code === cod
 const at = (hhmm: string | undefined, day: number | undefined, startDate: string) =>
   hhmm ? scheduleInstant(startDate, hhmm, day ?? 1) : null;
 
+const RECENT_READINGS = 20; // raw rows to look back over; distinct observations are what count
+
+/**
+ * The trend term is a slope over the last 3 readings, so a reading must be one OBSERVATION of the train, timed when the
+ * train reported (not when we polled). Polling the same stale report again must not add a point, or a single jump would
+ * look like a steep climb. Same report time as the newest stored one replaces it (a revised value), a new one appends.
+ */
+export function withCurrentReading(
+  stored: DelayReading[],
+  cur: DelayReading | null,
+): DelayReading[] {
+  const distinct: DelayReading[] = [];
+  for (const r of stored) {
+    if (distinct.at(-1)?.at === r.at) distinct[distinct.length - 1] = r;
+    else distinct.push(r);
+  }
+  const prior = distinct.slice(-2);
+  if (!cur) return prior;
+  return prior.at(-1)?.at === cur.at ? [...prior.slice(0, -1), cur] : [...prior, cur];
+}
+
 export async function pollJourney(deps: PollDeps, journeyId: string): Promise<PollOutcome> {
   const { store, log } = deps;
   const now = deps.now();
@@ -209,14 +230,15 @@ export async function pollJourney(deps: PollDeps, journeyId: string): Promise<Po
 
   const nowIso = istIso(now);
   const d1 = l1.live?.delayMinutes ?? null;
-  const prior = await store.recentLeg1Delays(j.id, 2);
-  const readings: DelayReading[] = [...prior];
-  if (l1.live && (d1 !== null || l1.live.runStatus === 'not-started'))
-    readings.push({ at: now, delayMinutes: d1 ?? 0 });
-
   // A train that has not started has no report to go stale: the "yet to start" status is itself a fresh observation.
   const lastRep = (l: LegLive): number | null =>
     l.lastReportedAt ?? (l.live?.runStatus === 'not-started' ? now : null);
+  const readings = withCurrentReading(
+    await store.recentLeg1Delays(j.id, RECENT_READINGS),
+    l1.live && (d1 !== null || l1.live.runStatus === 'not-started')
+      ? { at: lastRep(l1) ?? now, delayMinutes: d1 ?? 0 }
+      : null,
+  );
   const leg2Departed = l2.live?.runStatus === 'running' || l2.live?.runStatus === 'completed';
   const assessment = assessRisk(
     {

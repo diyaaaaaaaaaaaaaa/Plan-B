@@ -65,7 +65,8 @@ export function dynamoPollStore(
       const items = await newest(id, SkPrefix.reading, n);
       return items
         .map((i) => ({
-          at: Date.parse(i.reading.at as string),
+          // Timed by when the train reported (falls back to when we polled).
+          at: Date.parse((i.reading.leg1.lastReportedAt ?? i.reading.at) as string),
           delayMinutes: i.reading.leg1.delayMinutes as number | null,
         }))
         .filter((r): r is DelayReading => r.delayMinutes !== null)
