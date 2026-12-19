@@ -40,6 +40,15 @@ Nothing here is automated. Do these in order; steps marked _later_ need the depl
 2. RailRadar: create an account at railradar.in; free plan is 500 requests/month, 30/min, non-commercial; copy the key.
 3. Store both in Secrets Manager or SSM Parameter Store; for local probing, put them in `.env.local` (git-ignored). Never commit keys, and strip auth headers from anything saved to `fixtures/`.
 
+## Run the web app locally
+
+```
+cp web/.env.example web/.env.local   # fill from: sam list stack-outputs --stack-name fogmode-dev
+npm run dev -w @fogmode/web          # http://localhost:5173 (allowed by the API's CORS)
+```
+
+Sign-up needs an SES-verified email while SES is in sandbox. Add the Amplify URL to `CorsOrigins` when hosting.
+
 ## Credits and licences
 
 See [CREDITS.md](CREDITS.md).
@@ -51,5 +60,5 @@ See [CREDITS.md](CREDITS.md).
 export PATH="$PWD/node_modules/.bin:$PATH"   # PowerShell: $env:PATH = "$PWD\node_modules\.bin;$env:PATH"
 cd infra
 sam build --config-env dev
-sam deploy --config-env dev --parameter-overrides Stage=dev CreateBudget=true BudgetEmail=<your-email>
+sam deploy --config-env dev --parameter-overrides Stage=dev CreateBudget=true BudgetEmail=<your-email> SesSenderEmail=<ses-verified-sender>
 ```

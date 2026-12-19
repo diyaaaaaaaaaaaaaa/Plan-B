@@ -16,6 +16,14 @@ Parameters:
     Default: 'true'
     Description: The budget is account-wide; create it in one stack only (dev)
 
+  SesSenderEmail:
+    Type: String
+    Description: SES-verified sender used by Cognito for OTP emails (ap-south-1)
+  CorsOrigins:
+    Type: CommaDelimitedList
+    Default: http://localhost:5173
+    Description: Web origins allowed by the API (add the Amplify URL later)
+
 Conditions:
   MakeBudget: !Equals [!Ref CreateBudget, 'true']
 
@@ -68,8 +76,55 @@ Resources:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
 
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub fogmode-${Stage}
+      UserPoolTier: ESSENTIALS # passwordless OTP is not available on Lite
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email] # phone is NOT auto-verified: ownership is proven via WhatsApp (F1.2)
+      MfaConfiguration: 'OFF' # email-OTP first factor is incompatible with required MFA
+      Policies:
+        SignInPolicy:
+          AllowedFirstAuthFactors: [PASSWORD, EMAIL_OTP] # Cognito requires PASSWORD alongside EMAIL_OTP; the UI never sets or asks for one
+      Schema:
+        - { Name: email, AttributeDataType: String, Required: true, Mutable: true }
+        - { Name: phone_number, AttributeDataType: String, Required: true, Mutable: true }
+      EmailConfiguration:
+        EmailSendingAccount: DEVELOPER
+        SourceArn: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesSenderEmail}
+        From: !Ref SesSenderEmail
+
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref UserPool
+      Domain: !Sub fogmode-${Stage}-${AWS::AccountId}
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: !Sub fogmode-${Stage}-web
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+
   Api:
     Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: !Ref CorsOrigins
+        AllowHeaders: [authorization, content-type]
+        AllowMethods: [GET, POST, PUT, DELETE, OPTIONS]
+      Auth:
+        DefaultAuthorizer: CognitoJwt
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}
+              audience: [!Ref UserPoolClient] # the web app sends the ID token, whose aud is the client id
 
   HelloFunction:
     Type: AWS::Serverless::Function
@@ -95,11 +150,46 @@ Resources:
             ApiId: !Ref Api
             Path: /hello
             Method: GET
+            Auth:
+              Authorizer: NONE
 
   HelloLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub /aws/lambda/${HelloFunction}
+      RetentionInDays: 14
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Format: esm
+        Target: es2022
+        Sourcemap: true
+        OutExtension:
+          - .js=.mjs
+        Banner:
+          - js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);
+        EntryPoints:
+          - src/handler.ts
+    Properties:
+      CodeUri: ../services/api/
+      Handler: handler.handler
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+      Events:
+        GetProfile:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /profile, Method: GET }
+        PutProfile:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /profile, Method: PUT }
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ApiFunction}
       RetentionInDays: 14
 
   RecorderFunction:
@@ -170,6 +260,12 @@ Resources:
             - { SubscriptionType: EMAIL, Address: !Ref BudgetEmail }
 
 Outputs:
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
+  CognitoDomain:
+    Value: !Sub fogmode-${Stage}-${AWS::AccountId}.auth.${AWS::Region}.amazoncognito.com
   ApiUrl:
     Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com
   TableName:
