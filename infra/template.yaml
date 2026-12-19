@@ -5,11 +5,23 @@ Description: Fog Mode - F0.2 skeleton (table, bucket, hello API, budget alert)
 Parameters:
   Stage:
     Type: String
-    AllowedValues: [dev, prod]
+    AllowedValues: [dev, dev2, prod]
     Default: dev
+    Description: dev2 is the teammate's stack in the same account (separate table, bucket, functions)
+  SsmPrefix:
+    Type: String
+    Default: /fogmode/dev
+    AllowedPattern: '^/[A-Za-z0-9_./-]*[A-Za-z0-9_-]$'
+    Description: SSM path holding provider keys (<prefix>/<provider>/apiKey); dev2 reuses /fogmode/dev
+  RecorderEnabled:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+    Description: Run the 5-minute recorder schedule. Keep one stack on, others off, to share the RailRadar monthly quota
   BudgetEmail:
     Type: String
-    Description: Email that receives the AWS Budgets alert
+    Default: ''
+    Description: Email that receives the AWS Budgets alert (needed only when CreateBudget=true)
   CreateBudget:
     Type: String
     AllowedValues: ['true', 'false']
@@ -18,6 +30,7 @@ Parameters:
 
 Conditions:
   MakeBudget: !Equals [!Ref CreateBudget, 'true']
+  RecorderOn: !Equals [!Ref RecorderEnabled, 'true']
 
 Globals:
   Function:
@@ -28,6 +41,7 @@ Globals:
     Environment:
       Variables:
         STAGE: !Ref Stage
+        SSM_PREFIX: !Ref SsmPrefix
         TABLE_NAME: !Ref Table
         BUCKET_NAME: !Ref Bucket
 
@@ -128,13 +142,14 @@ Resources:
         - Statement:
             - Effect: Allow
               Action: ssm:GetParameter
-              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fogmode/${Stage}/*
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/*
       Events:
         Tick:
           Type: ScheduleV2
           Properties:
             ScheduleExpression: cron(0/5 * * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
+            State: !If [RecorderOn, ENABLED, DISABLED]
             RetryPolicy:
               MaximumRetryAttempts: 0
 
