@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { OptinCode, WhatsAppChannel } from '@fogmode/notify';
-import { handleInbound, MSG, parseCommand, type Link, type Store } from './commands.js';
+import {
+  handleInbound,
+  MSG,
+  parseCommand,
+  type Chooser,
+  type Link,
+  type Store,
+} from './commands.js';
 import { formParams, publicUrl } from './request.js';
 
 const now = new Date('2026-12-20T10:00:00Z');
@@ -142,7 +149,7 @@ describe('other commands', () => {
   it('STATUS, plan B choices, join and unknown text', async () => {
     const m = await verified();
     expect(await handleInbound(PRACHI, 'STATUS', now, m.store)).toBe(MSG.status);
-    expect(await handleInbound(PRACHI, '1', now, m.store)).toBe(MSG.noPlanB);
+    expect(await handleInbound(PRACHI, '1', now, m.store)).toBe(MSG.choiceNotAvailable(1));
     expect(await handleInbound(PRACHI, 'join twilio-trial', now, m.store)).toBeNull();
     expect(await handleInbound(PRACHI, 'what?', now, m.store)).toBe(MSG.help);
   });
@@ -168,5 +175,69 @@ describe('request parsing', () => {
       formParams({ ...event, body: Buffer.from(body).toString('base64'), isBase64Encoded: true }),
     ).toEqual(want);
     expect(formParams(event)).toEqual({});
+  });
+});
+
+describe('Plan B choices (B7)', () => {
+  async function traveller() {
+    const m = memStore();
+    m.issue('1234', 'u1', 'self', PRACHI);
+    await handleInbound(PRACHI, 'START 1234', now, m.store);
+    return m;
+  }
+  const sink = (result: Awaited<ReturnType<Chooser>>) => {
+    const calls: Parameters<Chooser>[0][] = [];
+    const fn: Chooser = async (cmd) => (calls.push(cmd), result);
+    return { fn, calls };
+  };
+
+  it("passes the traveller's reply to Track A without a journey id", async () => {
+    const m = await traveller();
+    const s = sink({
+      ok: true,
+      journeyId: 'j1',
+      chosen: { option: 2, trainNo: '12420', chosenAt: now.toISOString(), via: 'whatsapp' },
+    });
+    expect(await handleInbound(PRACHI, ' 2 ', now, m.store, s.fn)).toBe(MSG.chosen(2, '12420'));
+    expect(s.calls).toEqual([{ userSub: 'u1', option: 2, via: 'whatsapp' }]);
+  });
+
+  it('maps each refusal to a clear reply', async () => {
+    const m = await traveller();
+    expect(
+      await handleInbound(PRACHI, '1', now, m.store, sink({ ok: false, reason: 'no_plan_b' }).fn),
+    ).toBe(MSG.noPlanB);
+    expect(
+      await handleInbound(
+        PRACHI,
+        '3',
+        now,
+        m.store,
+        sink({ ok: false, reason: 'invalid_option' }).fn,
+      ),
+    ).toBe(MSG.invalidOption(3));
+    expect(
+      await handleInbound(
+        PRACHI,
+        '1',
+        now,
+        m.store,
+        sink({ ok: false, reason: 'journey_not_found' }).fn,
+      ),
+    ).toBe(MSG.noJourney);
+  });
+
+  it('only lets the traveller choose', async () => {
+    const m = memStore();
+    m.issue('4321', 'u1', 'family', PAPA);
+    await handleInbound(PAPA, 'START 4321', now, m.store);
+    const s = sink({ ok: true });
+    expect(await handleInbound(PAPA, '1', now, m.store, s.fn)).toBe(MSG.familyCannotChoose);
+    expect(s.calls).toEqual([]);
+  });
+
+  it("logs the choice until Track A's A7 exists", async () => {
+    const m = await traveller();
+    expect(await handleInbound(PRACHI, '1', now, m.store)).toBe(MSG.choiceNotAvailable(1));
   });
 });

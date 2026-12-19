@@ -22,6 +22,8 @@ export interface RenderCtx {
   /** For WINDOW_REMINDER: the WhatsApp sender and join phrase. */
   sender?: string;
   joinPhrase?: string;
+  /** The recipient can reply on WhatsApp (verified and opted in): mention "reply 1, 2 or 3". */
+  whatsappConnected?: boolean;
 }
 
 const STATE: Record<RiskState, string> = {
@@ -157,15 +159,48 @@ function factLines(e: AlertEvent, ctx: RenderCtx): string[] {
 const esc = (t: string) =>
   t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/** Short IST day of an instant, for "+1 day". */
+const istDay = (iso: string) =>
+  new Date(Date.parse(iso) + 5.5 * 3_600_000).toISOString().slice(0, 10);
+function dayShift(o: PlanBOption): string {
+  const d = Math.round(
+    (Date.parse(istDay(o.arrival.projected)) - Date.parse(istDay(o.departure.projected))) /
+      86_400_000,
+  );
+  return d > 0 ? ` (+${d} day)` : '';
+}
+const duration = (min: number) => {
+  const h = Math.floor(min / 60);
+  const m = Math.round(min % 60);
+  return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
+};
+/** Cheapest regular (non-Tatkal) fare. */
+function cheapest(o: PlanBOption): string {
+  const f = o.fares.filter((x) => !x.tatkal).sort((x, y) => x.totalFare - y.totalFare)[0];
+  return f ? `from ₹${f.totalFare} (${f.class})` : 'fare unknown';
+}
+const seatLine = (o: PlanBOption) =>
+  o.seats[0]
+    ? `${o.seats[0].class} ${o.seats[0].status} (as of ${hhmm(o.seats[0].observedAt)})`
+    : 'seats unknown';
+
 function planBText(options: PlanBOption[]): string[] {
   return options.map((o) => {
-    const seat = o.seats[0] ? `${o.seats[0].class} ${o.seats[0].status}` : 'seats unknown';
-    const fare = o.fares.length
-      ? `from ₹${Math.min(...o.fares.map((f) => f.totalFare))}`
-      : 'fare unknown';
     const pf = o.platform ? `, platform ${o.platform.number} (tentative)` : '';
-    return `${o.rank}. ${o.trainNo} ${o.trainName}: departs ${hhmm(o.departure.projected)}, arrives ${hhmm(o.arrival.projected)}, ${seat}, ${fare}${pf}. Book: ${o.bookUrl}`;
+    return `${o.rank}. ${o.trainNo} ${o.trainName}: departs ${hhmm(o.departure.projected)}, arrives ${hhmm(o.arrival.projected)}${dayShift(o)}, ${duration(o.durationMin)}, ${seatLine(o)}, ${cheapest(o)}${pf}. Book: ${o.bookUrl}`;
   });
+}
+
+/** The WhatsApp list: top 3 only, one short line each. */
+export function planBWhatsApp(options: PlanBOption[]): string[] {
+  return [...options]
+    .sort((x, y) => x.rank - y.rank)
+    .slice(0, 3)
+    .map((o, i) => {
+      const seat = o.seats[0] ? `${o.seats[0].class} ${o.seats[0].status}` : 'seats unknown';
+      const fare = o.fares.length ? `, ${cheapest(o)}` : '';
+      return `${i + 1}. ${o.trainNo} ${o.trainName}, dep ${hhmm(o.departure.projected)} → arr ${hhmm(o.arrival.projected)}${dayShift(o)}, ${seat}${fare}`;
+    });
 }
 
 function planBHtml(options: PlanBOption[]): string {
@@ -173,15 +208,25 @@ function planBHtml(options: PlanBOption[]): string {
     .map((o) => {
       const seats =
         o.seats.map((x) => `${esc(x.class)} ${esc(x.status)}`).join('<br>') || 'unknown';
+      const asOf = o.seats[0] ? `<br><small>as of ${hhmm(o.seats[0].observedAt)}</small>` : '';
       const fares =
         o.fares
           .map((f) => `${esc(f.class)} ₹${f.totalFare}${f.tatkal ? ' (Tatkal)' : ''}`)
           .join('<br>') || 'unknown';
       const pf = o.platform ? `${esc(o.platform.number)} (tentative)` : '—';
-      return `<tr><td>${o.rank}</td><td>${esc(o.trainNo)} ${esc(o.trainName)}</td><td>${hhmm(o.departure.projected)}</td><td>${hhmm(o.arrival.projected)}</td><td>${seats}</td><td>${fares}</td><td>${pf}</td><td><a href="${esc(o.bookUrl)}">Book on IRCTC</a></td></tr>`;
+      return `<tr><td>${o.rank}</td><td>${esc(o.trainNo)} ${esc(o.trainName)}</td><td>${hhmm(o.departure.projected)}</td><td>${hhmm(o.arrival.projected)}${esc(dayShift(o))}</td><td>${duration(o.durationMin)}</td><td>${seats}${asOf}</td><td>${fares}</td><td>${pf}</td><td><a href="${esc(o.bookUrl)}">Book on IRCTC</a></td></tr>`;
     })
     .join('');
-  return `<h3>Plan B</h3><table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse"><tr><th>#</th><th>Train</th><th>Departs</th><th>Arrives</th><th>Seats</th><th>Fare</th><th>Platform</th><th></th></tr>${rows}</table><p>Times are projected. Seats and fares are as of the time shown in the app.</p>`;
+  return `<h3>Plan B</h3><table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse"><tr><th>#</th><th>Train</th><th>Departs</th><th>Arrives</th><th>Time</th><th>Seats</th><th>Fare</th><th>Platform</th><th></th></tr>${rows}</table><p>Times are projected. Seats and fares are as of the time shown.</p>`;
+}
+
+/** How to choose an option, for this recipient. */
+function chooseLine(ctx: RenderCtx): string {
+  if (ctx.role === 'family')
+    return `${ctx.travellerName ?? 'Your family member'} will choose an option; you will be told which train.`;
+  return ctx.whatsappConnected
+    ? 'To choose, reply 1, 2 or 3 on WhatsApp, or open the journey page.'
+    : 'To choose, open the journey page.';
 }
 
 export function renderAlert(e: AlertEvent, ctx: RenderCtx): Rendered {
@@ -216,7 +261,7 @@ export function renderAlert(e: AlertEvent, ctx: RenderCtx): Rendered {
   const text = [
     subject,
     facts.join('\n'),
-    plan.length ? ['Plan B:', ...planBText(plan)].join('\n') : '',
+    plan.length ? ['Plan B:', ...planBText(plan), chooseLine(ctx)].join('\n') : '',
     `Journey: ${e.journeyUrl}`,
     footer,
     ctx.optOutUrl ? `Stop these emails: ${ctx.optOutUrl}` : '',
@@ -226,23 +271,35 @@ export function renderAlert(e: AlertEvent, ctx: RenderCtx): Rendered {
   const html = [
     `<p><strong>${esc(subject)}</strong></p>`,
     `<p>${facts.map(esc).join('<br>')}</p>`,
-    plan.length ? planBHtml(plan) : '',
+    plan.length ? `${planBHtml(plan)}<p><strong>${esc(chooseLine(ctx))}</strong></p>` : '',
     `<p><a href="${esc(e.journeyUrl)}">Open the journey</a></p>`,
     `<p><small>${esc(footer)}</small></p>`,
     ctx.optOutUrl
       ? `<p><small><a href="${esc(ctx.optOutUrl)}">Stop these emails</a></small></p>`
       : '',
   ].join('');
-  // WhatsApp stays short: state, key times, one line of why, link.
+  // WhatsApp stays short: state, key times, one line of why, link; then the top 3 to reply to.
   const waFacts = facts.filter((l) => !l.startsWith('Data:'));
   const details = [...waFacts, `Data ${sourceLine(e.snapshot.leg1, nowOf(e))}.`, e.journeyUrl].join(
     ' ',
   );
+  const top = plan.length ? planBWhatsApp(plan) : [];
+  const ask =
+    ctx.role === 'family'
+      ? `${ctx.travellerName ?? 'Your family member'} will choose.`
+      : `Reply ${top
+          .map((_, i) => i + 1)
+          .join(', ')
+          .replace(/, (\d)$/, ' or $1')}.`;
+  const list = top.length ? `\n\nPlan B:\n${top.join('\n')}\n${ask}` : '';
   return {
     subject,
     text,
     html,
-    short: `${subject}\n${details}`,
-    vars: { '1': subject, '2': details },
+    short: `${subject}\n${details}${list}`,
+    vars: {
+      '1': subject,
+      '2': top.length ? `${details} Plan B: ${top.join(' ')} ${ask}` : details,
+    },
   };
 }

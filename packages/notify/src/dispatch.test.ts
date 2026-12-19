@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AlertEvent, NotifyRecord } from '@fogmode/core';
 import { notifyEmail, notifyWhatsApp, type NotifyConfig, type WhatsAppDeps } from './dispatch.js';
-import { alertEvent } from './fixtures.js';
+import { alertEvent, planBOption } from './fixtures.js';
 import type { NotifyProfile } from './recipients.js';
 
 const cfg: NotifyConfig = {
@@ -179,5 +179,27 @@ describe('notifyWhatsApp', () => {
     await notifyWhatsApp(alertEvent(), m.d, cfg);
     expect(await notifyWhatsApp(alertEvent(), m.d, cfg)).toEqual([]);
     expect(m.was).toHaveLength(2);
+  });
+});
+
+describe('Plan B emails (B7)', () => {
+  it('tells WhatsApp-connected recipients they can reply 1, 2 or 3', async () => {
+    const e = alertEvent({
+      state: 'LIKELY_MISSED',
+      planB: {
+        generatedAt: '2026-12-20T04:51:00.000Z',
+        trigger: { state: 'LIKELY_MISSED', at: '2026-12-20T04:51:00.000Z' },
+        options: [planBOption(1), planBOption(2)],
+      },
+    });
+    e.recipients = e.recipients.filter((r) => r.role === 'traveller');
+    const on = deps({ whatsapp: verified });
+    await notifyEmail(e, on.d, cfg);
+    expect(on.emails[0]!.text).toContain(
+      'To choose, reply 1, 2 or 3 on WhatsApp, or open the journey page.',
+    );
+    const off = deps({});
+    await notifyEmail(e, off.d, cfg);
+    expect(off.emails[0]!.text).toContain('To choose, open the journey page.');
   });
 });

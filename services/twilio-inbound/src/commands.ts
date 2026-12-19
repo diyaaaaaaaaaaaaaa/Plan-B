@@ -1,4 +1,21 @@
+import type { ChooseAlternativeCommand, ChooseAlternativeResult } from '@fogmode/core';
 import type { OptinCode, WhatsAppChannel, Who } from '@fogmode/notify';
+
+/** Hands a WhatsApp "1/2/3" reply to Track A (A7 decides the transport). */
+export type Chooser = (cmd: ChooseAlternativeCommand) => Promise<ChooseAlternativeResult>;
+
+/** Until Track A's A7 exists: record the choice in the logs and say it isn't switched on yet. */
+export const stubChooser: Chooser = async (cmd) => {
+  console.log(
+    JSON.stringify({
+      msg: 'choice_received',
+      userSub: cmd.userSub,
+      option: cmd.option,
+      via: cmd.via,
+    }),
+  );
+  return { ok: false, reason: 'not_available' };
+};
 
 export type Command =
   | { kind: 'start'; code: string }
@@ -48,6 +65,15 @@ export const MSG = {
   stop: 'Fog Mode: WhatsApp alerts off. Reply ON to turn them back on.',
   status: 'Fog Mode: no active journey yet. Add one on the website.',
   noPlanB: 'Fog Mode: there is no plan B to choose from right now.',
+  familyCannotChoose:
+    'Fog Mode: only the traveller can choose a plan B option. You will be told which train they pick.',
+  chosen: (n: number, trainNo: string) =>
+    `Fog Mode: option ${n} saved, train ${trainNo}. Your family contact will be told. Book it on IRCTC if you have not.`,
+  invalidOption: (n: number) =>
+    `Fog Mode: there is no option ${n} right now. Reply with a number from the latest alert.`,
+  noJourney: 'Fog Mode: no active journey found.',
+  choiceNotAvailable: (n: number) =>
+    `Fog Mode: got option ${n}. Choosing on WhatsApp is not switched on yet; open the journey page.`,
   help: 'Fog Mode commands: ON, STOP, STATUS.',
 };
 
@@ -57,6 +83,7 @@ export async function handleInbound(
   body: string,
   now: Date,
   store: Store,
+  choose: Chooser = stubChooser,
 ): Promise<string | null> {
   const cmd = parseCommand(body);
   const at = now.toISOString();
@@ -95,8 +122,17 @@ export async function handleInbound(
       return MSG.stop;
     case 'status':
       return MSG.status; // journeys arrive with F1.3/F1.4
-    case 'choice':
-      return MSG.noPlanB; // plan B replies arrive with F2.5
+    case 'choice': {
+      // Only the traveller chooses; the journey is resolved by Track A (contract: journeyId omitted).
+      const self = links.find((l) => l.who === 'self');
+      if (!self) return MSG.familyCannotChoose;
+      const r = await choose({ userSub: self.sub, option: cmd.n, via: 'whatsapp' });
+      if (r.ok && r.chosen) return MSG.chosen(cmd.n, r.chosen.trainNo);
+      if (r.reason === 'no_plan_b') return MSG.noPlanB;
+      if (r.reason === 'invalid_option') return MSG.invalidOption(cmd.n);
+      if (r.reason === 'journey_not_found') return MSG.noJourney;
+      return MSG.choiceNotAvailable(cmd.n);
+    }
     default:
       return MSG.help;
   }

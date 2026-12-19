@@ -71,6 +71,7 @@ async function sendEmailTo(
     optOutUrl,
     sender: cfg.sender,
     joinPhrase: cfg.joinPhrase,
+    whatsappConnected: Boolean(t.whatsapp?.verified && t.whatsapp.optedIn),
   });
   try {
     return record(e, 'email', t, 'sent', { providerMessageId: await deps.sendEmail(t.email!, r) });
