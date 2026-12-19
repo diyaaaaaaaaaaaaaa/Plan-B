@@ -1,0 +1,239 @@
+import {
+  istDate,
+  type ErrorResponse,
+  type FamilyContact,
+  type GetJourneyResponse,
+  type Journey,
+  type JourneyStatus,
+  type JourneySummary,
+  type ListJourneysResponse,
+  type NotifyRecord,
+  type PlanB,
+  type RiskSnapshot,
+  type Schedule,
+  type TrainDataProvider,
+} from '@fogmode/core';
+import { arrivalAt, departureFrom, runsOn, segmentOf } from './schedule.js';
+import { validateCreate } from './validate.js';
+
+export interface Store {
+  putJourney(j: Journey): Promise<void>;
+  getJourney(id: string): Promise<Journey | undefined>;
+  /** Newest first. */
+  listByUser(sub: string): Promise<Journey[]>;
+  setStatus(id: string, status: JourneyStatus, nowIso: string): Promise<void>;
+  /** History and notifications newest first; planB is the latest snapshot. */
+  detail(
+    id: string,
+  ): Promise<{ history: RiskSnapshot[]; planB: PlanB | null; notifications: NotifyRecord[] }>;
+}
+
+export interface Deps {
+  store: Store;
+  provider: TrainDataProvider;
+  now(): number;
+  newId(): string;
+}
+
+export interface Req {
+  routeKey: string;
+  pathId?: string;
+  claims: Record<string, unknown> | undefined;
+  body: string | undefined;
+}
+export interface Res {
+  statusCode: number;
+  body: string;
+}
+
+const json = (statusCode: number, data: unknown): Res => ({
+  statusCode,
+  body: JSON.stringify(data),
+});
+const err = (statusCode: number, message: string, code?: string): Res =>
+  json(statusCode, { message, code } satisfies ErrorResponse);
+const NOT_FOUND = () => err(404, 'Journey not found', 'NOT_FOUND');
+
+/** Live journeys must be for a run that left its source within [yesterday, +60 days] (IST). */
+const LIVE_WINDOW_DAYS = 60;
+
+async function loadSchedule(provider: TrainDataProvider, trainNo: string): Promise<Schedule | Res> {
+  try {
+    return await provider.getSchedule(trainNo, { critical: true });
+  } catch (e) {
+    const causes = (e as { causes?: { status?: number }[] }).causes ?? [];
+    if (causes.length > 0 && causes.some((c) => c.status === 404))
+      return err(400, `Train ${trainNo} was not found`, 'UNKNOWN_TRAIN');
+    return err(
+      502,
+      `We couldn't check train ${trainNo} right now. Please try again in a minute.`,
+      'PROVIDER_UNAVAILABLE',
+    );
+  }
+}
+
+export async function createJourney(req: Req, d: Deps): Promise<Res> {
+  const sub = req.claims?.sub;
+  const email = req.claims?.email;
+  const phone = req.claims?.phone_number;
+  if (typeof sub !== 'string' || !sub) return err(401, 'Unauthorized');
+  if (typeof email !== 'string' || typeof phone !== 'string' || !email || !phone) {
+    return err(
+      400,
+      'Your profile needs an email and mobile number before creating a journey',
+      'PROFILE_INCOMPLETE',
+    );
+  }
+
+  let raw: unknown;
+  try {
+    raw = req.body ? JSON.parse(req.body) : undefined;
+  } catch {
+    return err(400, 'Body is not valid JSON');
+  }
+  const v = validateCreate(raw);
+  if (!v.ok) return err(400, v.message, 'VALIDATION');
+  const { leg1, leg2, minTransferMin, mode, replay } = v.value;
+
+  const nowMs = d.now();
+  if (mode === 'live') {
+    const today = istDate(nowMs);
+    const yesterday = istDate(nowMs - 86_400_000);
+    const last = istDate(nowMs + LIVE_WINDOW_DAYS * 86_400_000);
+    for (const l of [leg1, leg2]) {
+      if (l.startDate < yesterday || l.startDate > last) {
+        return err(
+          400,
+          `${l.trainNo}: startDate must be between ${yesterday} and ${last} for a live journey (today is ${today})`,
+          'VALIDATION',
+        );
+      }
+    }
+  }
+
+  const [s1, s2] = await Promise.all([
+    loadSchedule(d.provider, leg1.trainNo),
+    loadSchedule(d.provider, leg2.trainNo),
+  ]);
+  if ('statusCode' in s1) return s1;
+  if ('statusCode' in s2) return s2;
+
+  for (const [l, s] of [
+    [leg1, s1],
+    [leg2, s2],
+  ] as const) {
+    if (!runsOn(s, l.startDate))
+      return err(
+        400,
+        `${l.trainNo} does not leave its source on ${l.startDate}`,
+        'TRAIN_NOT_RUNNING',
+      );
+  }
+  const seg1 = segmentOf(s1, leg1.from, leg1.to);
+  if (!seg1.ok) return err(400, seg1.error, 'BAD_ROUTE');
+  const seg2 = segmentOf(s2, leg2.from, leg2.to);
+  if (!seg2.ok) return err(400, seg2.error, 'BAD_ROUTE');
+
+  const arrival = arrivalAt(seg1.to, leg1.startDate);
+  const departure = departureFrom(seg2.from, leg2.startDate);
+  if (arrival === null || departure === null)
+    return err(400, 'The timetable has no usable times at the interchange', 'BAD_ROUTE');
+  if (departure < arrival) {
+    return err(
+      400,
+      `${leg2.trainNo} leaves ${leg2.from} before ${leg1.trainNo} arrives (check the dates)`,
+      'LEG2_BEFORE_LEG1',
+    );
+  }
+
+  const names: Record<string, string> = {};
+  for (const stop of [seg1.from, seg1.to, seg2.to]) names[stop.code] = stop.name;
+
+  const nowIso = new Date(nowMs).toISOString();
+  const familyContact: FamilyContact | undefined = v.value.familyContact && {
+    ...v.value.familyContact,
+    id: d.newId(),
+    optIn: { whatsapp: 'not-requested', email: 'not-requested' },
+  };
+  const journey: Journey = {
+    id: d.newId(),
+    traveller: { userSub: sub, email, phone },
+    ...(familyContact && { familyContact }),
+    leg1,
+    leg2,
+    interchange: leg1.to,
+    stationNames: names,
+    minTransferMin,
+    status: 'active',
+    mode,
+    ...(replay && { replay }),
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+  await d.store.putJourney(journey);
+  return json(201, { journey });
+}
+
+export async function listJourneys(req: Req, d: Deps): Promise<Res> {
+  const sub = req.claims?.sub;
+  if (typeof sub !== 'string' || !sub) return err(401, 'Unauthorized');
+  const journeys = await d.store.listByUser(sub);
+  const summaries: JourneySummary[] = journeys.map((j) => ({
+    id: j.id,
+    leg1: j.leg1,
+    leg2: j.leg2,
+    interchange: j.interchange,
+    mode: j.mode,
+    status: j.status,
+    currentState: j.currentState,
+    currentStateAt: j.currentStateAt,
+    familyContactName: j.familyContact?.name,
+    createdAt: j.createdAt,
+  }));
+  return json(200, { journeys: summaries } satisfies ListJourneysResponse);
+}
+
+/** A journey that is not yours is reported as not found, so ids cannot be probed. */
+async function owned(req: Req, d: Deps): Promise<Journey | Res> {
+  const sub = req.claims?.sub;
+  if (typeof sub !== 'string' || !sub) return err(401, 'Unauthorized');
+  const j = req.pathId ? await d.store.getJourney(req.pathId) : undefined;
+  return j && j.traveller.userSub === sub ? j : NOT_FOUND();
+}
+
+export async function getJourney(req: Req, d: Deps): Promise<Res> {
+  const j = await owned(req, d);
+  if ('statusCode' in j) return j;
+  const { history, planB, notifications } = await d.store.detail(j.id);
+  return json(200, {
+    journey: j,
+    latest: history[0] ?? null,
+    history,
+    planB,
+    notifications,
+  } satisfies GetJourneyResponse);
+}
+
+/** Stops monitoring (status 'cancelled'). The record and its history stay. */
+export async function deleteJourney(req: Req, d: Deps): Promise<Res> {
+  const j = await owned(req, d);
+  if ('statusCode' in j) return j;
+  if (j.status === 'active')
+    await d.store.setStatus(j.id, 'cancelled', new Date(d.now()).toISOString());
+  return { statusCode: 204, body: '' };
+}
+
+export async function route(req: Req, d: Deps): Promise<Res> {
+  switch (req.routeKey) {
+    case 'POST /journeys':
+      return createJourney(req, d);
+    case 'GET /journeys':
+      return listJourneys(req, d);
+    case 'GET /journeys/{id}':
+      return getJourney(req, d);
+    case 'DELETE /journeys/{id}':
+      return deleteJourney(req, d);
+    default:
+      return err(404, 'Not found');
+  }
+}

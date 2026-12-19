@@ -23,16 +23,16 @@ Nothing here is automated. Do these in order; steps marked _later_ need the depl
 5. Production access (optional, may take 1+ days; start early): SES > Account dashboard > Request production access. Mail type: Transactional. Website URL: the Amplify URL (add when known). Describe: one-time login codes and journey alerts, sent only to users who sign up, with a one-click opt-out link and bounce/complaint handling.
 6. Limits to remember in sandbox: 200 messages per 24 h, 1 per second.
 
-### 3. Twilio WhatsApp Sandbox
+### 3. Twilio WhatsApp ("Try out WhatsApp" flow)
+
+We use the new Console "Try out WhatsApp" flow, not the legacy sandbox.
 
 1. Create a Twilio account and verify your phone number.
-2. Console > Messaging > Try it out > Send a WhatsApp message. Activate the sandbox.
-3. Note the sandbox join code (`join <two-words>`). The sandbox number is **+1 415 523 8886**.
-4. From each test phone, send `join <code>` to that number on WhatsApp. The sandbox session lasts 3 days, then each phone must rejoin. Opening a chat also opens a 24-hour window for free-form replies.
-5. Trial accounts send only to **verified numbers** (up to 5): Console > Phone Numbers > Verified Caller IDs > add each test phone (Neha, pickup contact).
-6. Trial limits: 50 sandbox messages per day, 1 message per 3 seconds.
-7. Copy Account SID and Auth Token (Console home) into AWS Secrets Manager when F1.2 asks. Never commit them.
-8. _Later:_ Sandbox settings > "When a message comes in" > paste `https://<api-id>.execute-api.ap-south-1.amazonaws.com/twilio/inbound`, method POST. The URL must match exactly what the signature check uses.
+2. Console > Messaging > Try it out > Send a WhatsApp message. Note the sender number **+1 737 250 8034** and the join phrase **`join twilio-trial`**.
+3. From each test phone (traveller and family contact), send `join twilio-trial` to +1 737 250 8034 on WhatsApp. A message from the user opens a 24-hour window for free-form replies. We do not know whether the 3-day join expiry of the old sandbox applies here, so reminder emails always include the rejoin link.
+4. Trial accounts send only to **verified numbers**: add each test phone (Prachi, her father) under Verified Caller IDs. Trial limits (messages per day, 1 message per 3 seconds) still apply; check the Console for current numbers.
+5. Account SID and Auth Token are stored in SSM Parameter Store (SecureString) as `/fogmode/dev/twilio/accountSid` and `/fogmode/dev/twilio/authToken`. Never commit them.
+6. _Later:_ on the Try out page, set the inbound webhook under **Inbound > Auto-Reply > Custom**: paste `<ApiUrl>/twilio/inbound` (the full URL, no stage segment), method POST. The URL must match exactly what the signature check uses.
 
 ### 4. Train data API keys (needed for F0.3)
 
@@ -58,6 +58,7 @@ See [CREDITS.md](CREDITS.md).
 ```
 # from repo root, esbuild must be on PATH
 export PATH="$PWD/node_modules/.bin:$PATH"   # PowerShell: $env:PATH = "$PWD\node_modules\.bin;$env:PATH"
+npm run bundle                               # bundles functions that import @fogmode/* into .build/
 cd infra
 sam build --config-env dev
 sam deploy --config-env dev --parameter-overrides Stage=dev CreateBudget=true BudgetEmail=<your-email> SesSenderEmail=<ses-verified-sender>

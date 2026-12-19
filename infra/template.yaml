@@ -16,6 +16,10 @@ Parameters:
     Default: 'true'
     Description: The budget is account-wide; create it in one stack only (dev)
 
+  SsmPrefix:
+    Type: String
+    Default: /fogmode/dev
+    Description: SSM Parameter Store prefix holding <prefix>/<provider>/apiKey and other secrets
   SesSenderEmail:
     Type: String
     Description: SES-verified sender used by Cognito for OTP emails (ap-south-1)
@@ -36,6 +40,7 @@ Globals:
     Environment:
       Variables:
         STAGE: !Ref Stage
+        SSM_PREFIX: !Ref SsmPrefix
         TABLE_NAME: !Ref Table
         BUCKET_NAME: !Ref Bucket
 
@@ -192,6 +197,39 @@ Resources:
       LogGroupName: !Sub /aws/lambda/${ApiFunction}
       RetentionInDays: 14
 
+  JourneysFunction:
+    Type: AWS::Serverless::Function
+    # Bundled by `npm run bundle` (workspace imports); no BuildMethod.
+    Properties:
+      CodeUri: ../.build/journeys/
+      Handler: handler.handler
+      Timeout: 30
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/*
+      Events:
+        CreateJourney:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /journeys, Method: POST }
+        ListJourneys:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /journeys, Method: GET }
+        GetJourney:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: '/journeys/{id}', Method: GET }
+        DeleteJourney:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: '/journeys/{id}', Method: DELETE }
+
+  JourneysLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${JourneysFunction}
+      RetentionInDays: 14
+
   RecorderFunction:
     Type: AWS::Serverless::Function
     Metadata:
@@ -218,7 +256,7 @@ Resources:
         - Statement:
             - Effect: Allow
               Action: ssm:GetParameter
-              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fogmode/${Stage}/*
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/*
       Events:
         Tick:
           Type: ScheduleV2

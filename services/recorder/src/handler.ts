@@ -12,7 +12,7 @@ import { runTick, type CallResult, type Deps } from './tick.js';
 
 const TABLE = process.env.TABLE_NAME!;
 const BUCKET = process.env.BUCKET_NAME!;
-const STAGE = process.env.STAGE ?? 'dev';
+const SSM_PREFIX = process.env.SSM_PREFIX!;
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const s3 = new S3Client({});
 const ssm = new SSMClient({});
@@ -24,7 +24,7 @@ async function apiKey(provider: string): Promise<string> {
   if (!k) {
     const r = await ssm.send(
       new GetParameterCommand({
-        Name: `/fogmode/${STAGE}/${provider}/apiKey`,
+        Name: `${SSM_PREFIX}/${provider}/apiKey`,
         WithDecryption: true,
       }),
     );

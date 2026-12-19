@@ -1,0 +1,369 @@
+import { readFileSync } from 'node:fs';
+import { IrctcDevProvider, RailRadarProvider } from '@fogmode/providers';
+import type { Journey, RiskSnapshot, Schedule, TrainDataProvider } from '@fogmode/core';
+import { describe, expect, it } from 'vitest';
+import { route, type Deps, type Req, type Store } from './service.js';
+import { validateCreate } from './validate.js';
+
+// ---------- fixtures: real schedules mapped through the real providers ----------
+const fx = (p: string, n: string) =>
+  JSON.parse(readFileSync(new URL(`../../../fixtures/${p}/${n}.json`, import.meta.url), 'utf8'))
+    .body;
+const fetchOf = (body: unknown) =>
+  (async () => new Response(JSON.stringify(body))) as unknown as typeof fetch;
+const rr12006 = await new RailRadarProvider({
+  apiKey: 'k',
+  fetch: fetchOf(fx('railradar', 'train_12006')),
+}).getSchedule('12006');
+const ir15128 = await new IrctcDevProvider({
+  apiKey: 'k',
+  fetch: fetchOf(fx('irctcdev', 'train_15128')),
+}).getSchedule('15128');
+
+const schedules: Record<string, Schedule> = { '12006': rr12006, '15128': ir15128 };
+function providerOf(map: Record<string, Schedule | Error>): TrainDataProvider {
+  return {
+    name: 'fake',
+    getSchedule: async (n: string) => {
+      const s = map[n];
+      if (!s) throw Object.assign(new Error('all failed'), { causes: [{ status: 404 }] });
+      if (s instanceof Error) throw s;
+      return s;
+    },
+  } as unknown as TrainDataProvider;
+}
+
+function memStore() {
+  const m = new Map<string, Journey>();
+  const detail = new Map<string, { history: RiskSnapshot[] }>();
+  const store: Store = {
+    putJourney: async (j) => void m.set(j.id, j),
+    getJourney: async (id) => m.get(id),
+    listByUser: async (sub) => [...m.values()].filter((j) => j.traveller.userSub === sub).reverse(),
+    setStatus: async (id, status) => void (m.get(id)!.status = status),
+    detail: async (id) => ({
+      history: detail.get(id)?.history ?? [],
+      planB: null,
+      notifications: [],
+    }),
+  };
+  return { m, store, detail };
+}
+
+const NOW = Date.parse('2026-12-19T10:00:00+05:30');
+let n = 0;
+function deps(over: Partial<Deps> = {}, map: Record<string, Schedule | Error> = schedules) {
+  const s = memStore();
+  const d: Deps = {
+    store: s.store,
+    provider: providerOf(map),
+    now: () => NOW,
+    newId: () => `id${++n}`,
+    ...over,
+  };
+  return { ...s, d };
+}
+const claims = (sub = 'u1') => ({
+  sub,
+  email: `${sub}@example.com`,
+  phone_number: '+919876543210',
+});
+const create = (body: unknown, c: Record<string, unknown> | undefined = claims()): Req => ({
+  routeKey: 'POST /journeys',
+  claims: c,
+  body: JSON.stringify(body),
+});
+const GOOD = {
+  leg1: { trainNo: '12006', from: 'CDG', to: 'NDLS', startDate: '2026-12-19' },
+  leg2: { trainNo: '15128', from: 'NDLS', to: 'LKO', startDate: '2026-12-19' },
+};
+const body = (r: { body: string }) => JSON.parse(r.body);
+
+describe('validateCreate', () => {
+  it('accepts the demo journey and normalises station codes', () => {
+    const v = validateCreate({ ...GOOD, leg1: { ...GOOD.leg1, from: ' cdg ', to: 'ndls' } });
+    expect(v.ok && v.value.leg1).toMatchObject({ from: 'CDG', to: 'NDLS' });
+    expect(v.ok && v.value.minTransferMin).toBe(30);
+    expect(v.ok && v.value.mode).toBe('live');
+  });
+  it.each([
+    ['legs not connected', { ...GOOD, leg2: { ...GOOD.leg2, from: 'DLI' } }, 'must end where'],
+    ['same train', { ...GOOD, leg2: { ...GOOD.leg2, trainNo: '12006' } }, 'different trains'],
+    ['bad train number', { ...GOOD, leg1: { ...GOOD.leg1, trainNo: '1200' } }, 'trainNo'],
+    ['bad date', { ...GOOD, leg1: { ...GOOD.leg1, startDate: '2026-02-30' } }, 'startDate'],
+    ['transfer too small', { ...GOOD, minTransferMin: 1 }, 'minTransferMin'],
+    ['replay without date', { ...GOOD, mode: 'replay' }, 'recordedDate'],
+    [
+      'bad replay speed',
+      { ...GOOD, mode: 'replay', replay: { recordedDate: '2026-12-19', speed: 5 } },
+      'speed',
+    ],
+    ['replay on live', { ...GOOD, replay: { recordedDate: '2026-12-19' } }, 'only allowed'],
+    [
+      'contact without address',
+      { ...GOOD, familyContact: { name: 'Papa' } },
+      'phone number or an email',
+    ],
+    ['contact bad phone', { ...GOOD, familyContact: { name: 'Papa', phone: '123' } }, 'phone'],
+    ['contact bad email', { ...GOOD, familyContact: { name: 'Papa', email: 'nope' } }, 'email'],
+    ['contact no name', { ...GOOD, familyContact: { name: ' ', phone: '9876543210' } }, 'name'],
+    ['not an object', 'x', 'object'],
+  ])('rejects %s', (_n, input, fragment) => {
+    const v = validateCreate(input);
+    expect(v.ok).toBe(false);
+    expect(!v.ok && v.message).toContain(fragment);
+  });
+  it('normalises the family contact phone and defaults replay speed to 1', () => {
+    const v = validateCreate({
+      ...GOOD,
+      familyContact: { name: 'Papa', phone: '98765 43210' },
+      mode: 'replay',
+      replay: { recordedDate: '2026-12-19' },
+    });
+    expect(v.ok && v.value.familyContact).toEqual({ name: 'Papa', phone: '+919876543210' });
+    expect(v.ok && v.value.replay).toEqual({ recordedDate: '2026-12-19', speed: 1 });
+  });
+});
+
+describe('POST /journeys', () => {
+  it('creates the demo journey (12006 -> 15128 at NDLS) with names, traveller and family contact', async () => {
+    const t = deps();
+    const r = await route(
+      create({
+        ...GOOD,
+        familyContact: { name: 'Papa', phone: '9876500000', email: 'Papa@Example.com' },
+      }),
+      t.d,
+    );
+    expect(r.statusCode).toBe(201);
+    const j: Journey = body(r).journey;
+    expect(j).toMatchObject({
+      interchange: 'NDLS',
+      status: 'active',
+      mode: 'live',
+      minTransferMin: 30,
+      traveller: { userSub: 'u1', email: 'u1@example.com', phone: '+919876543210' },
+      familyContact: {
+        name: 'Papa',
+        phone: '+919876500000',
+        email: 'papa@example.com',
+        optIn: { whatsapp: 'not-requested', email: 'not-requested' },
+      },
+    });
+    expect(j.stationNames).toEqual({
+      CDG: 'Chandigarh',
+      NDLS: 'New Delhi',
+      LKO: expect.any(String),
+    });
+    expect(t.m.get(j.id)).toEqual(j);
+  });
+
+  it('works without a family contact, and in replay mode with an old leg date', async () => {
+    const t = deps();
+    const r = await route(
+      create({
+        ...GOOD,
+        mode: 'replay',
+        replay: { recordedDate: '2026-12-19', speed: 60 },
+        leg1: { ...GOOD.leg1, startDate: '2026-10-01' },
+        leg2: { ...GOOD.leg2, startDate: '2026-10-01' },
+      }),
+      t.d,
+    );
+    expect(r.statusCode).toBe(201);
+    expect(body(r).journey).toMatchObject({
+      mode: 'replay',
+      replay: { recordedDate: '2026-12-19', speed: 60 },
+    });
+    expect(body(r).journey.familyContact).toBeUndefined();
+  });
+
+  it('rejects a live journey whose date is outside the window', async () => {
+    const r = await route(
+      create({ ...GOOD, leg1: { ...GOOD.leg1, startDate: '2026-11-01' } }),
+      deps().d,
+    );
+    expect(r.statusCode).toBe(400);
+    expect(body(r).message).toContain('between');
+  });
+
+  it('rejects stations not on the train, a reversed segment, and a leg 2 that leaves before leg 1 arrives', async () => {
+    const t = deps();
+    const bad = async (patch: object) => body(await route(create({ ...GOOD, ...patch }), t.d));
+    expect((await bad({ leg2: { ...GOOD.leg2, to: 'DLI' } })).code).toBe('BAD_ROUTE');
+    expect(
+      (
+        await bad({
+          leg1: { ...GOOD.leg1, from: 'NDLS', to: 'CDG' },
+          leg2: { ...GOOD.leg2, from: 'CDG', to: 'LKO' },
+        })
+      ).code,
+    ).toBe('BAD_ROUTE');
+    // leg 1 a day later than leg 2: leg 2 would already have left
+    expect((await bad({ leg1: { ...GOOD.leg1, startDate: '2026-12-20' } })).code).toBe(
+      'LEG2_BEFORE_LEG1',
+    );
+  });
+
+  it('rejects a date the train does not run on', async () => {
+    const mon = { ...rr12006, runningDays: ['mon'] };
+    const r = await route(create(GOOD), deps({}, { ...schedules, '12006': mon }).d); // 2026-12-19 is a Saturday
+    expect(body(r).code).toBe('TRAIN_NOT_RUNNING');
+  });
+
+  it('overnight leg 1: arrival on run day 2 is compared on the next calendar date', async () => {
+    const overnight: Schedule = {
+      source: 'railradar',
+      observedAt: 'x',
+      trainNo: '12230',
+      name: 'Lucknow Mail',
+      runningDays: ['sat'],
+      stops: [
+        {
+          code: 'NDLS',
+          name: 'New Delhi',
+          sequence: 1,
+          departure: '22:00',
+          departureDay: 1,
+          isHalt: true,
+          distanceKm: 0,
+        },
+        {
+          code: 'LKO',
+          name: 'Lucknow',
+          sequence: 2,
+          arrival: '06:40',
+          arrivalDay: 2,
+          departure: '06:50',
+          departureDay: 2,
+          isHalt: true,
+          distanceKm: 500,
+        },
+      ],
+    };
+    const onward: Schedule = {
+      source: 'railradar',
+      observedAt: 'x',
+      trainNo: '12554',
+      name: 'Onward',
+      runningDays: ['sat'],
+      stops: [
+        {
+          code: 'LKO',
+          name: 'Lucknow',
+          sequence: 1,
+          departure: '08:10',
+          departureDay: 1,
+          isHalt: true,
+          distanceKm: 0,
+        },
+        {
+          code: 'GKP',
+          name: 'Gorakhpur',
+          sequence: 2,
+          arrival: '14:00',
+          arrivalDay: 1,
+          isHalt: true,
+          distanceKm: 270,
+        },
+      ],
+    };
+    const map = { '12230': overnight, '12554': onward };
+    const mk = (leg2Date: string) =>
+      create({
+        leg1: { trainNo: '12230', from: 'NDLS', to: 'LKO', startDate: '2026-12-19' },
+        leg2: { trainNo: '12554', from: 'LKO', to: 'GKP', startDate: leg2Date },
+      });
+    // leg 1 arrives 2026-12-20 06:40; an onward train leaving 2026-12-20 08:10 (startDate 12-20, a Sunday) is the right one
+    expect(
+      (
+        await route(
+          mk('2026-12-20'),
+          deps({}, { ...map, '12554': { ...onward, runningDays: ['sun'] } }).d,
+        )
+      ).statusCode,
+    ).toBe(201);
+    // the 12-19 08:10 onward train left before leg 1 arrived
+    expect(body(await route(mk('2026-12-19'), deps({}, map).d)).code).toBe('LEG2_BEFORE_LEG1');
+  });
+
+  it('maps provider failures: unknown train 400, outage 502', async () => {
+    expect(body(await route(create(GOOD), deps({}, { '12006': rr12006 }).d)).code).toBe(
+      'UNKNOWN_TRAIN',
+    );
+    const down = deps({}, { '12006': rr12006, '15128': new Error('boom') });
+    const r = await route(create(GOOD), down.d);
+    expect(r.statusCode).toBe(502);
+    expect(body(r).code).toBe('PROVIDER_UNAVAILABLE');
+  });
+
+  it('needs a verified sub and a complete profile', async () => {
+    const t = deps();
+    expect((await route({ ...create(GOOD), claims: undefined }, t.d)).statusCode).toBe(401);
+    expect(body(await route(create(GOOD, { sub: 'u1', email: 'a@b.c' }), t.d)).code).toBe(
+      'PROFILE_INCOMPLETE',
+    );
+    expect((await route({ ...create(GOOD), body: '{bad' }, t.d)).statusCode).toBe(400);
+  });
+});
+
+describe('list / get / delete', () => {
+  async function setup() {
+    const t = deps();
+    const a = body(await route(create(GOOD), t.d)).journey as Journey;
+    const b = body(await route(create(GOOD, claims('u2')), t.d)).journey as Journey;
+    return { t, a, b };
+  }
+  const req = (routeKey: string, sub: string, id?: string): Req => ({
+    routeKey,
+    pathId: id,
+    claims: claims(sub),
+    body: undefined,
+  });
+
+  it("lists only the caller's journeys", async () => {
+    const { t, a } = await setup();
+    const r = body(await route(req('GET /journeys', 'u1'), t.d));
+    expect(r.journeys.map((j: { id: string }) => j.id)).toEqual([a.id]);
+    expect(r.journeys[0]).toMatchObject({ interchange: 'NDLS', mode: 'live', status: 'active' });
+  });
+
+  it('get returns the journey with latest state, history, plan B and notifications', async () => {
+    const { t, a } = await setup();
+    const snap = { state: 'AT_RISK', at: 'x' } as unknown as RiskSnapshot;
+    t.detail.set(a.id, { history: [snap, { ...snap, state: 'SAFE' } as RiskSnapshot] });
+    const r = body(await route(req('GET /journeys/{id}', 'u1', a.id), t.d));
+    expect(r.journey.id).toBe(a.id);
+    expect(r.latest.state).toBe('AT_RISK');
+    expect(r.history).toHaveLength(2);
+    expect(r.planB).toBeNull();
+    expect(r.notifications).toEqual([]);
+  });
+
+  it("another user's journey (or an unknown id) is 404, never 403", async () => {
+    const { t, a } = await setup();
+    expect((await route(req('GET /journeys/{id}', 'u2', a.id), t.d)).statusCode).toBe(404);
+    expect((await route(req('GET /journeys/{id}', 'u1', 'nope'), t.d)).statusCode).toBe(404);
+    expect((await route(req('DELETE /journeys/{id}', 'u2', a.id), t.d)).statusCode).toBe(404);
+    expect(t.m.get(a.id)!.status).toBe('active');
+  });
+
+  it('delete stops monitoring, returns 204, and is idempotent', async () => {
+    const { t, a } = await setup();
+    expect((await route(req('DELETE /journeys/{id}', 'u1', a.id), t.d)).statusCode).toBe(204);
+    expect(t.m.get(a.id)!.status).toBe('cancelled');
+    expect((await route(req('DELETE /journeys/{id}', 'u1', a.id), t.d)).statusCode).toBe(204);
+  });
+
+  it('unauthenticated and unknown routes', async () => {
+    const t = deps();
+    expect(
+      (await route({ routeKey: 'GET /journeys', claims: undefined, body: undefined }, t.d))
+        .statusCode,
+    ).toBe(401);
+    expect(
+      (await route({ routeKey: 'PATCH /journeys', claims: claims(), body: undefined }, t.d))
+        .statusCode,
+    ).toBe(404);
+  });
+});
