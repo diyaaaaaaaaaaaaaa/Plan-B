@@ -32,9 +32,12 @@ const TTL_DAYS = 30;
 // Real clock, not the reading's time: a replay's virtual time is in the past and would expire at once.
 const ttlFromNow = () => Math.floor(Date.now() / 1000) + TTL_DAYS * 86400;
 
+/** Readings and snapshots carry optional fields (no station reported yet, no RailRadar reason): drop them, don't throw. */
+export const MARSHALL_OPTIONS = { removeUndefinedValues: true } as const;
+
 export function dynamoPollStore(
   table: string,
-  ddb = DynamoDBDocumentClient.from(new DynamoDBClient({})),
+  ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: MARSHALL_OPTIONS }),
 ): PollStore {
   const newest = async (id: string, prefix: string, limit: number) =>
     (
