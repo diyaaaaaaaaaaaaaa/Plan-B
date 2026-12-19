@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/health"
+  },
+  "status": 200,
+  "fetchedAt": "2026-12-19T07:14:17.450Z",
+  "ms": 358,
+  "usageHeaders": {
+    "cf-cache-status": "DYNAMIC"
+  },
+  "body": {
+    "status": "up",
+    "version": "1.0.2",
+    "_time": 0.021
+  }
+}

@@ -1,0 +1,1574 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/trains/12420/coaches/NDLS"
+  },
+  "status": 200,
+  "fetchedAt": "2026-12-19T07:16:58.344Z",
+  "ms": 712,
+  "usageHeaders": {
+    "x-ratelimit-limit-min": "30",
+    "x-ratelimit-limit-month": "500",
+    "x-ratelimit-remaining-min": "23",
+    "x-ratelimit-remaining-month": "493"
+  },
+  "body": {
+    "success": true,
+    "data": {
+      "trainNumber": "12420",
+      "trainName": "Gomti Express",
+      "station": {
+        "code": "NDLS",
+        "name": "New Delhi",
+        "platform": "12"
+      },
+      "reversal": false,
+      "totalCoaches": 23,
+      "formation": "ENG-SLRD-GEN-GEN-HA1-C1-C2-D1-D2-D3-D4-D5-D6-D7-D8-D9-D10-D11-D12-GEN-GEN-GEN-LPR",
+      "rake": [
+        {
+          "position": 1,
+          "code": "ENG",
+          "classType": "LOCO",
+          "className": "Locomotive Engine",
+          "category": "loco",
+          "totalBerths": 0,
+          "hasSeats": false
+        },
+        {
+          "position": 2,
+          "code": "SLRD",
+          "classType": "SLRD",
+          "className": "Guard & Luggage Van (SLR)",
+          "category": "slrd",
+          "totalBerths": 0,
+          "hasSeats": false
+        },
+        {
+          "position": 3,
+          "code": "GEN",
+          "classType": "GEN",
+          "className": "General Unreserved (GS)",
+          "category": "gen",
+          "totalBerths": 90,
+          "hasSeats": false
+        },
+        {
+          "position": 4,
+          "code": "GEN",
+          "classType": "GEN",
+          "className": "General Unreserved (GS)",
+          "category": "gen",
+          "totalBerths": 90,
+          "hasSeats": false
+        },
+        {
+          "position": 5,
+          "code": "HA1",
+          "classType": "1A",
+          "className": "AC First Class (1A)",
+          "category": "1a",
+          "totalBerths": 24,
+          "hasSeats": true
+        },
+        {
+          "position": 6,
+          "code": "C1",
+          "classType": "CC",
+          "className": "AC Chair Car",
+          "category": "cc",
+          "totalBerths": 78,
+          "hasSeats": true
+        },
+        {
+          "position": 7,
+          "code": "C2",
+          "classType": "CC",
+          "className": "AC Chair Car",
+          "category": "cc",
+          "totalBerths": 78,
+          "hasSeats": true
+        },
+        {
+          "position": 8,
+          "code": "D1",
+          "classType": "2S",
+          "className": "Second Seating (2S)",
+          "category": "2s",
+          "totalBerths": 108,
+          "hasSeats": true
+        },
+        {
+          "position": 9,
+          "code": "D2",
+          "classType": "2S",
+          "className": "Second Seating (2S)",
+          "category": "2s",
+          "totalBerths": 108,
+          "hasSeats": true
+        },
+        {
+          "position": 10,
+          "code": "D3",
+          "classType": "2S",
+          "className": "Second Seating (2S)",
+          "category": "2s",
+          "totalBerths": 108,
+          "hasSeats": true
+        },
+        {
+          "position": 11,
+          "code": "D4",
+          "classType": "2S",
+          "className": "Second Seating (2S)",
+          "category": "2s",
+          "totalBerths": 108,
+          "hasSeats": true
+        },
+        {
+          "position": 12,
+          "code": "D5",
+          "classType": "2S",
+          "className": "Second Seating (2S)",
+          "category": "2s",
+          "totalBerths": 108,
+          "hasSeats": true
+        },
+        {
+          "position": 13,
+          "code": "D6",
+          "classType": "2S",
+          "className": "Second Seating (2S)",
+          "category": "2s",
+          "totalBerths": 108,
+          "hasSeats": true
+        },
+        {
+          "position": 14,
+          "code": "D7",
+          "classType": "2S",
+          "className": "Second Seating (2S)",
+          "category": "2s",
+          "totalBerths": 108,
+          "hasSeats": true
+        },
+        {
+          "position": 15,
+          "code": "D8",
+          "classType": "2S",
+          "className": "Second Seating (2S)",
+          "category": "2s",
+          "totalBerths": 108,
+          "hasSeats": true
+        },
+        {
+          "position": 16,
+          "code": "D9",
+          "classType": "2S",
+          "className": "Second Seating (2S)",
+          "category": "2s",
+          "totalBerths": 108,
+          "hasSeats": true
+        },
+        {
+          "position": 17,
+          "code": "D10",
+          "classType": "2S",
+          "className": "Second Seating (2S)",
+          "category": "2s",
+          "totalBerths": 108,
+          "hasSeats": true
+        },
+        {
+          "position": 18,
+          "code": "D11",
+          "classType": "2S",
+          "className": "Second Seating (2S)",
+          "category": "2s",
+          "totalBerths": 108,
+          "hasSeats": true
+        },
+        {
+          "position": 19,
+          "code": "D12",
+          "classType": "2S",
+          "className": "Second Seating (2S)",
+          "category": "2s",
+          "totalBerths": 108,
+          "hasSeats": true
+        },
+        {
+          "position": 20,
+          "code": "GEN",
+          "classType": "GEN",
+          "className": "General Unreserved (GS)",
+          "category": "gen",
+          "totalBerths": 90,
+          "hasSeats": false
+        },
+        {
+          "position": 21,
+          "code": "GEN",
+          "classType": "GEN",
+          "className": "General Unreserved (GS)",
+          "category": "gen",
+          "totalBerths": 90,
+          "hasSeats": false
+        },
+        {
+          "position": 22,
+          "code": "GEN",
+          "classType": "GEN",
+          "className": "General Unreserved (GS)",
+          "category": "gen",
+          "totalBerths": 90,
+          "hasSeats": false
+        },
+        {
+          "position": 23,
+          "code": "LPR",
+          "classType": "EOG",
+          "className": "Power Generator Car (EOG)",
+          "category": "slrd",
+          "totalBerths": 0,
+          "hasSeats": false
+        }
+      ],
+      "blueprints": {
+        "1A": {
+          "classCode": "1A",
+          "className": "AC First Class",
+          "totalBerths": 24,
+          "hasSeats": true,
+          "cabins": [
+            {
+              "cabinNumber": 1,
+              "main": [
+                {
+                  "number": 1,
+                  "type": "LB",
+                  "name": "Lower Berth"
+                },
+                {
+                  "number": 2,
+                  "type": "UB",
+                  "name": "Upper Berth"
+                },
+                {
+                  "number": 3,
+                  "type": "LB",
+                  "name": "Lower Berth"
+                },
+                {
+                  "number": 4,
+                  "type": "UB",
+                  "name": "Upper Berth"
+                }
+              ],
+              "side": []
+            },
+            {
+              "cabinNumber": 2,
+              "main": [
+                {
+                  "number": 5,
+                  "type": "LB",
+                  "name": "Lower Berth"
+                },
+                {
+                  "number": 6,
+                  "type": "UB",
+                  "name": "Upper Berth"
+                },
+                {
+                  "number": 7,
+                  "type": "LB",
+                  "name": "Lower Berth"
+                },
+                {
+                  "number": 8,
+                  "type": "UB",
+                  "name": "Upper Berth"
+                }
+              ],
+              "side": []
+            },
+            {
+              "cabinNumber": 3,
+              "main": [
+                {
+                  "number": 9,
+                  "type": "LB",
+                  "name": "Lower Berth"
+                },
+                {
+                  "number": 10,
+                  "type": "UB",
+                  "name": "Upper Berth"
+                },
+                {
+                  "number": 11,
+                  "type": "LB",
+                  "name": "Lower Berth"
+                },
+                {
+                  "number": 12,
+                  "type": "UB",
+                  "name": "Upper Berth"
+                }
+              ],
+              "side": []
+            },
+            {
+              "cabinNumber": 4,
+              "main": [
+                {
+                  "number": 13,
+                  "type": "LB",
+                  "name": "Lower Berth"
+                },
+                {
+                  "number": 14,
+                  "type": "UB",
+                  "name": "Upper Berth"
+                },
+                {
+                  "number": 15,
+                  "type": "LB",
+                  "name": "Lower Berth"
+                },
+                {
+                  "number": 16,
+                  "type": "UB",
+                  "name": "Upper Berth"
+                }
+              ],
+              "side": []
+            },
+            {
+              "cabinNumber": 5,
+              "main": [
+                {
+                  "number": 17,
+                  "type": "LB",
+                  "name": "Lower Berth"
+                },
+                {
+                  "number": 18,
+                  "type": "UB",
+                  "name": "Upper Berth"
+                }
+              ],
+              "side": []
+            },
+            {
+              "cabinNumber": 6,
+              "main": [
+                {
+                  "number": 19,
+                  "type": "LB",
+                  "name": "Lower Berth"
+                },
+                {
+                  "number": 20,
+                  "type": "UB",
+                  "name": "Upper Berth"
+                }
+              ],
+              "side": []
+            }
+          ]
+        },
+        "CC": {
+          "classCode": "CC",
+          "className": "AC Chair Car",
+          "totalBerths": 78,
+          "hasSeats": true,
+          "cabins": [
+            {
+              "cabinNumber": 1,
+              "main": [
+                {
+                  "number": 1,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 2,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 3,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 4,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 5,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 2,
+              "main": [
+                {
+                  "number": 6,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 7,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 8,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 9,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 10,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 3,
+              "main": [
+                {
+                  "number": 11,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 12,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 13,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 14,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 15,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 4,
+              "main": [
+                {
+                  "number": 16,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 17,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 18,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 19,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 20,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 5,
+              "main": [
+                {
+                  "number": 21,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 22,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 23,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 24,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 25,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 6,
+              "main": [
+                {
+                  "number": 26,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 27,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 28,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 29,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 30,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 7,
+              "main": [
+                {
+                  "number": 31,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 32,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 33,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 34,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 35,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 8,
+              "main": [
+                {
+                  "number": 36,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 37,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 38,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 39,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 40,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 9,
+              "main": [
+                {
+                  "number": 41,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 42,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 43,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 44,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 45,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 10,
+              "main": [
+                {
+                  "number": 46,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 47,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 48,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 49,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 50,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 11,
+              "main": [
+                {
+                  "number": 51,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 52,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 53,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 54,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 55,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 12,
+              "main": [
+                {
+                  "number": 56,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 57,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 58,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 59,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 60,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 13,
+              "main": [
+                {
+                  "number": 61,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 62,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 63,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 64,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 65,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 14,
+              "main": [
+                {
+                  "number": 66,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 67,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 68,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 69,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 70,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 15,
+              "main": [
+                {
+                  "number": 71,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 72,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 73,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 74,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 75,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 16,
+              "main": [
+                {
+                  "number": 76,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 77,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 78,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": []
+            }
+          ]
+        },
+        "2S": {
+          "classCode": "2S",
+          "className": "Second Seating",
+          "totalBerths": 108,
+          "hasSeats": true,
+          "cabins": [
+            {
+              "cabinNumber": 1,
+              "main": [
+                {
+                  "number": 1,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 2,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 3,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 4,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 5,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 6,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 2,
+              "main": [
+                {
+                  "number": 7,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 8,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 9,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 10,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 11,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 12,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 3,
+              "main": [
+                {
+                  "number": 13,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 14,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 15,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 16,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 17,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 18,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 4,
+              "main": [
+                {
+                  "number": 19,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 20,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 21,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 22,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 23,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 24,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 5,
+              "main": [
+                {
+                  "number": 25,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 26,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 27,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 28,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 29,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 30,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 6,
+              "main": [
+                {
+                  "number": 31,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 32,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 33,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 34,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 35,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 36,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 7,
+              "main": [
+                {
+                  "number": 37,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 38,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 39,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 40,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 41,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 42,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 8,
+              "main": [
+                {
+                  "number": 43,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 44,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 45,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 46,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 47,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 48,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 9,
+              "main": [
+                {
+                  "number": 49,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 50,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 51,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 52,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 53,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 54,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 10,
+              "main": [
+                {
+                  "number": 55,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 56,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 57,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 58,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 59,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 60,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 11,
+              "main": [
+                {
+                  "number": 61,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 62,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 63,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 64,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 65,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 66,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 12,
+              "main": [
+                {
+                  "number": 67,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 68,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 69,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 70,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 71,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 72,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 13,
+              "main": [
+                {
+                  "number": 73,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 74,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 75,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 76,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 77,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 78,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 14,
+              "main": [
+                {
+                  "number": 79,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 80,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 81,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 82,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 83,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 84,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 15,
+              "main": [
+                {
+                  "number": 85,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 86,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 87,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 88,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 89,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 90,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 16,
+              "main": [
+                {
+                  "number": 91,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 92,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 93,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 94,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 95,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 96,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 17,
+              "main": [
+                {
+                  "number": 97,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 98,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 99,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 100,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 101,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 102,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            },
+            {
+              "cabinNumber": 18,
+              "main": [
+                {
+                  "number": 103,
+                  "type": "WS",
+                  "name": "Window Seat"
+                },
+                {
+                  "number": 104,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 105,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                }
+              ],
+              "side": [
+                {
+                  "number": 106,
+                  "type": "AS",
+                  "name": "Aisle Seat"
+                },
+                {
+                  "number": 107,
+                  "type": "MS",
+                  "name": "Middle Seat"
+                },
+                {
+                  "number": 108,
+                  "type": "WS",
+                  "name": "Window Seat"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "meta": {
+      "timestamp": "2026-12-19T12:46:58+05:30",
+      "traceId": "fdc0444b-afc1-4071-824c-8a8c65810a0b",
+      "source": "database",
+      "executionTime": 8
+    }
+  }
+}

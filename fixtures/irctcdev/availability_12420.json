@@ -1,0 +1,135 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/trains/12420/availability?from=NDLS&to=LKO&date=22-12-2026&class=CC&quota=GN"
+  },
+  "status": 200,
+  "fetchedAt": "2026-12-19T07:15:53.902Z",
+  "ms": 2492,
+  "usageHeaders": {
+    "cf-cache-status": "DYNAMIC",
+    "ratelimit-limit": "10",
+    "ratelimit-policy": "10;w=60",
+    "ratelimit-remaining": "7",
+    "ratelimit-reset": "60"
+  },
+  "body": {
+    "success": true,
+    "trainNumber": "12420",
+    "trainName": "GOMTI EXPRESS",
+    "from": "NDLS",
+    "to": "LKO",
+    "date": "22-12-2026",
+    "class": "CC",
+    "quota": "GN",
+    "availability": [
+      {
+        "date": "2026-12-22",
+        "status": "GNWL 30/WL 24",
+        "type": "WAITLIST",
+        "currentBooking": "N",
+        "reason": null
+      },
+      {
+        "date": "2026-12-23",
+        "status": "GNWL 27/WL 17",
+        "type": "WAITLIST",
+        "currentBooking": "N",
+        "reason": null
+      },
+      {
+        "date": "2026-12-24",
+        "status": "GNWL 35/WL 27",
+        "type": "WAITLIST",
+        "currentBooking": "N",
+        "reason": null
+      },
+      {
+        "date": "2026-12-25",
+        "status": "GNWL 33/WL 27",
+        "type": "WAITLIST",
+        "currentBooking": "N",
+        "reason": null
+      },
+      {
+        "date": "2026-12-26",
+        "status": "CANCELLED",
+        "type": "NOT_AVAILABLE",
+        "currentBooking": "N",
+        "reason": "Trains Status (CANCELLED)"
+      },
+      {
+        "date": "2026-12-27",
+        "status": "GNWL 31/WL 25",
+        "type": "WAITLIST",
+        "currentBooking": "N",
+        "reason": null
+      },
+      {
+        "date": "2026-12-28",
+        "status": "GNWL 5/WL 5",
+        "type": "WAITLIST",
+        "currentBooking": "N",
+        "reason": null
+      },
+      {
+        "date": "2026-12-29",
+        "status": "GNWL 4/WL 4",
+        "type": "WAITLIST",
+        "currentBooking": "N",
+        "reason": null
+      },
+      {
+        "date": "2026-12-30",
+        "status": "GNWL 3/WL 3",
+        "type": "WAITLIST",
+        "currentBooking": "N",
+        "reason": null
+      },
+      {
+        "date": "2026-12-31",
+        "status": "GNWL 6/WL 4",
+        "type": "WAITLIST",
+        "currentBooking": "N",
+        "reason": null
+      },
+      {
+        "date": "2027-01-01",
+        "status": "AVAILABLE - 1",
+        "type": "AVAILABLE",
+        "currentBooking": "N",
+        "reason": null
+      },
+      {
+        "date": "2027-01-02",
+        "status": "GNWL 2/CNF",
+        "type": "WAITLIST",
+        "currentBooking": "N",
+        "reason": null
+      },
+      {
+        "date": "2027-01-03",
+        "status": "GNWL 1/WL 1",
+        "type": "WAITLIST",
+        "currentBooking": "N",
+        "reason": null
+      },
+      {
+        "date": "2027-01-04",
+        "status": "AVAILABLE - 5",
+        "type": "AVAILABLE",
+        "currentBooking": "N",
+        "reason": null
+      }
+    ],
+    "bookingConfig": {
+      "maxPassengers": 6,
+      "applicableBerthTypes": [
+        "WS"
+      ]
+    },
+    "source": "irctc-api",
+    "syncedAt": "2026-12-19T07:15:54.125Z",
+    "_time": 2396.661
+  }
+}

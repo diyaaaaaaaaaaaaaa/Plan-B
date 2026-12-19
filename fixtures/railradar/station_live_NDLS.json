@@ -1,0 +1,844 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/stations/NDLS/live?hours=2"
+  },
+  "status": 200,
+  "fetchedAt": "2026-12-19T07:16:56.970Z",
+  "ms": 613,
+  "usageHeaders": {
+    "x-ratelimit-limit-min": "30",
+    "x-ratelimit-limit-month": "500",
+    "x-ratelimit-remaining-min": "25",
+    "x-ratelimit-remaining-month": "495"
+  },
+  "body": {
+    "success": true,
+    "data": {
+      "station": {
+        "code": "NDLS",
+        "name": "New Delhi",
+        "city": "Delhi",
+        "elevation_m": 215,
+        "lat": 28.64177,
+        "lng": 77.22027
+      },
+      "window": {
+        "from": "10:46",
+        "to": "14:46",
+        "hoursBack": 2,
+        "hoursAhead": 2
+      },
+      "trains": [
+        {
+          "train": {
+            "number": "12566",
+            "name": "Bihar Sampark Kranti Express",
+            "type": "Superfast Express",
+            "source": "NDLS",
+            "destination": "DBG",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 1,
+            "arrival": null,
+            "departure": "12:45",
+            "day": 1,
+            "departureDay": 1,
+            "distance": 0,
+            "isHalt": true,
+            "platform": "16"
+          },
+          "live": {
+            "type": "not-started",
+            "startDate": "2026-12-19",
+            "expectedDepartureTime": "2026-12-19T12:45:00+05:30",
+            "delayMinutes": 0
+          }
+        },
+        {
+          "train": {
+            "number": "12274",
+            "name": "New Delhi - Howrah Duronto Express",
+            "type": "Duronto Express",
+            "source": "NDLS",
+            "destination": "HWH",
+            "runDays": [
+              "tue",
+              "sat"
+            ]
+          },
+          "stop": {
+            "sequence": 1,
+            "arrival": null,
+            "departure": "12:35",
+            "day": 1,
+            "departureDay": 1,
+            "distance": 0,
+            "isHalt": true,
+            "platform": "5"
+          },
+          "live": {
+            "type": "not-started",
+            "startDate": "2026-12-19",
+            "expectedDepartureTime": "2026-12-19T12:46:00+05:30",
+            "delayMinutes": 11
+          }
+        },
+        {
+          "train": {
+            "number": "12420",
+            "name": "Gomti Express",
+            "type": "Superfast Express",
+            "source": "NDLS",
+            "destination": "LKO",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 1,
+            "arrival": null,
+            "departure": "12:55",
+            "day": 1,
+            "departureDay": 1,
+            "distance": 0,
+            "isHalt": true,
+            "platform": "12"
+          },
+          "live": {
+            "type": "not-started",
+            "startDate": "2026-12-19",
+            "expectedDepartureTime": "2026-12-19T12:55:00+05:30",
+            "delayMinutes": 0
+          }
+        },
+        {
+          "train": {
+            "number": "64057",
+            "name": "Palwal - Ghaziabad EMU",
+            "type": "EMU",
+            "source": "PWL",
+            "destination": "GZB",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 14,
+            "arrival": "12:20",
+            "departure": "12:22",
+            "day": 1,
+            "departureDay": 1,
+            "distance": 57.3,
+            "isHalt": true,
+            "platform": "5"
+          },
+          "live": {
+            "type": "upcoming",
+            "startDate": "2026-12-19",
+            "expectedArrivalTime": "2026-12-19T13:07:00+05:30",
+            "expectedDepartureTime": "2026-12-19T13:09:00+05:30",
+            "delayMinutes": 47
+          }
+        },
+        {
+          "train": {
+            "number": "12716",
+            "name": "Sachkhand Express",
+            "type": "Superfast Express",
+            "source": "ASR",
+            "destination": "NED",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 72,
+            "arrival": "12:45",
+            "departure": "13:00",
+            "day": 1,
+            "departureDay": 1,
+            "distance": 448.5,
+            "isHalt": true,
+            "platform": "7"
+          },
+          "live": {
+            "type": "upcoming",
+            "startDate": "2026-12-19",
+            "expectedArrivalTime": "2026-12-19T13:08:00+05:30",
+            "expectedDepartureTime": "2026-12-19T13:23:00+05:30",
+            "delayMinutes": 23
+          }
+        },
+        {
+          "train": {
+            "number": "12392",
+            "name": "Shramjeevi SF Express",
+            "type": "Superfast Express",
+            "source": "NDLS",
+            "destination": "RGD",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 1,
+            "arrival": null,
+            "departure": "13:10",
+            "day": 1,
+            "departureDay": 1,
+            "distance": 0,
+            "isHalt": true,
+            "platform": "8"
+          },
+          "live": {
+            "type": "not-started",
+            "startDate": "2026-12-19",
+            "expectedDepartureTime": "2026-12-19T13:10:00+05:30",
+            "delayMinutes": 0
+          }
+        },
+        {
+          "train": {
+            "number": "22361",
+            "name": "Rajendra Nagar - New Delhi Amrit Bharat Express",
+            "type": "Amrit Bharat Express",
+            "source": "RJPB",
+            "destination": "NDLS",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 167,
+            "arrival": "13:10",
+            "departure": null,
+            "day": 2,
+            "departureDay": 2,
+            "distance": 999.7,
+            "isHalt": true,
+            "platform": "16"
+          },
+          "live": {
+            "type": "upcoming",
+            "startDate": "2026-12-18",
+            "expectedArrivalTime": "2026-12-19T13:15:00+05:30",
+            "delayMinutes": 5
+          }
+        },
+        {
+          "train": {
+            "number": "12715",
+            "name": "Sachkhand Express",
+            "type": "Superfast Express",
+            "source": "NED",
+            "destination": "ASR",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 210,
+            "arrival": "13:05",
+            "departure": "13:20",
+            "day": 2,
+            "departureDay": 2,
+            "distance": 1633.6,
+            "isHalt": true,
+            "platform": "5"
+          },
+          "live": {
+            "type": "upcoming",
+            "startDate": "2026-12-18",
+            "expectedArrivalTime": "2026-12-19T13:32:00+05:30",
+            "expectedDepartureTime": "2026-12-19T13:47:00+05:30",
+            "delayMinutes": 27
+          }
+        },
+        {
+          "train": {
+            "number": "64425",
+            "name": "Ghaziabad - New Delhi EMU",
+            "type": "EMU",
+            "source": "GZB",
+            "destination": "NDLS",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 9,
+            "arrival": "13:35",
+            "departure": null,
+            "day": 1,
+            "departureDay": 1,
+            "distance": 24.8,
+            "isHalt": true,
+            "platform": "13"
+          },
+          "live": {
+            "type": "not-started",
+            "startDate": "2026-12-19",
+            "expectedArrivalTime": "2026-12-19T13:39:00+05:30",
+            "delayMinutes": 4
+          }
+        },
+        {
+          "train": {
+            "number": "64052",
+            "name": "Ghaziabad - Palwal EMU",
+            "type": "EMU",
+            "source": "GZB",
+            "destination": "PWL",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 8,
+            "arrival": "12:38",
+            "departure": "12:40",
+            "day": 1,
+            "departureDay": 1,
+            "distance": 23.7,
+            "isHalt": true,
+            "platform": "7"
+          },
+          "live": {
+            "type": "upcoming",
+            "startDate": "2026-12-19",
+            "expectedArrivalTime": "2026-12-19T13:45:00+05:30",
+            "expectedDepartureTime": "2026-12-19T13:47:00+05:30",
+            "delayMinutes": 67
+          }
+        },
+        {
+          "train": {
+            "number": "64432",
+            "name": "New Delhi - Ghaziabad EMU",
+            "type": "EMU",
+            "source": "NDLS",
+            "destination": "GZB",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 1,
+            "arrival": null,
+            "departure": "13:50",
+            "day": 1,
+            "departureDay": 1,
+            "distance": 0,
+            "isHalt": true,
+            "platform": "13"
+          },
+          "live": {
+            "type": "not-started",
+            "startDate": "2026-12-19",
+            "expectedDepartureTime": "2026-12-19T13:50:00+05:30",
+            "delayMinutes": 0
+          }
+        },
+        {
+          "train": {
+            "number": "16032",
+            "name": "Andaman Express",
+            "type": "Mail/Express",
+            "source": "SVDK",
+            "destination": "MAS",
+            "runDays": [
+              "tue",
+              "fri",
+              "sat"
+            ]
+          },
+          "stop": {
+            "sequence": 109,
+            "arrival": "13:35",
+            "departure": "14:00",
+            "day": 2,
+            "departureDay": 2,
+            "distance": 671.2,
+            "isHalt": true,
+            "platform": "6"
+          },
+          "live": {
+            "type": "upcoming",
+            "startDate": "2026-12-18",
+            "expectedArrivalTime": "2026-12-19T13:54:00+05:30",
+            "expectedDepartureTime": "2026-12-19T14:19:00+05:30",
+            "delayMinutes": 19
+          }
+        },
+        {
+          "train": {
+            "number": "22415",
+            "name": "Varanasi - New Delhi Vande Bharat Express",
+            "type": "Vande Bharat Express",
+            "source": "BSB",
+            "destination": "NDLS",
+            "runDays": [
+              "mon",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 120,
+            "arrival": "14:05",
+            "departure": null,
+            "day": 1,
+            "departureDay": 1,
+            "distance": 759.3,
+            "isHalt": true,
+            "platform": "12"
+          },
+          "live": {
+            "type": "upcoming",
+            "startDate": "2026-12-19",
+            "expectedArrivalTime": "2026-12-19T14:03:00+05:30",
+            "delayMinutes": -2
+          }
+        },
+        {
+          "train": {
+            "number": "64013",
+            "name": "Palwal - Shakurbasti EMU",
+            "type": "EMU",
+            "source": "PWL",
+            "destination": "SSB",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 14,
+            "arrival": "14:19",
+            "departure": "14:21",
+            "day": 1,
+            "departureDay": 1,
+            "distance": 57.3,
+            "isHalt": true,
+            "platform": "10"
+          },
+          "live": {
+            "type": "not-started",
+            "startDate": "2026-12-19",
+            "expectedArrivalTime": "2026-12-19T14:19:00+05:30",
+            "expectedDepartureTime": "2026-12-19T14:21:00+05:30",
+            "delayMinutes": 0
+          }
+        },
+        {
+          "train": {
+            "number": "22478",
+            "name": "SMVD Katra - New Delhi Vande Bharat Express",
+            "type": "Vande Bharat Express",
+            "source": "SVDK",
+            "destination": "NDLS",
+            "runDays": [
+              "mon",
+              "tue",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 103,
+            "arrival": "14:00",
+            "departure": null,
+            "day": 1,
+            "departureDay": 1,
+            "distance": 655.1,
+            "isHalt": true,
+            "platform": "3"
+          },
+          "live": {
+            "type": "upcoming",
+            "startDate": "2026-12-19",
+            "expectedArrivalTime": "2026-12-19T14:21:00+05:30",
+            "delayMinutes": 21
+          }
+        },
+        {
+          "train": {
+            "number": "20503",
+            "name": "Dibrugarh - New Delhi Rajdhani Express",
+            "type": "Rajdhani Express",
+            "source": "DBRG",
+            "destination": "NDLS",
+            "runDays": [
+              "tue",
+              "wed",
+              "thu",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 388,
+            "arrival": "13:38",
+            "departure": null,
+            "day": 3,
+            "departureDay": 3,
+            "distance": 2472.6,
+            "isHalt": true,
+            "platform": "15"
+          },
+          "live": {
+            "type": "upcoming",
+            "startDate": "2026-12-17",
+            "expectedArrivalTime": "2026-12-19T14:25:00+05:30",
+            "delayMinutes": 47
+          }
+        },
+        {
+          "train": {
+            "number": "12057",
+            "name": "New Delhi - Daulatpur Chauk Jan Shatabdi Express",
+            "type": "Jan Shatabdi Express",
+            "source": "NDLS",
+            "destination": "DLPC",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 1,
+            "arrival": null,
+            "departure": "14:35",
+            "day": 1,
+            "departureDay": 1,
+            "distance": 0,
+            "isHalt": true,
+            "platform": "2"
+          },
+          "live": {
+            "type": "not-started",
+            "startDate": "2026-12-19",
+            "expectedDepartureTime": "2026-12-19T14:35:00+05:30",
+            "delayMinutes": 0
+          }
+        },
+        {
+          "train": {
+            "number": "64037",
+            "name": "Faridabad - Delhi MEMU",
+            "type": "MEMU",
+            "source": "FDB",
+            "destination": "DLI",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 9,
+            "arrival": "14:42",
+            "departure": "14:43",
+            "day": 1,
+            "departureDay": 1,
+            "distance": 28.2,
+            "isHalt": true,
+            "platform": "4"
+          },
+          "live": {
+            "type": "not-started",
+            "startDate": "2026-12-19",
+            "expectedArrivalTime": "2026-12-19T14:42:00+05:30",
+            "expectedDepartureTime": "2026-12-19T14:43:00+05:30",
+            "delayMinutes": 0
+          }
+        },
+        {
+          "train": {
+            "number": "12625",
+            "name": "Kerala Express",
+            "type": "Superfast Express",
+            "source": "TVC",
+            "destination": "NDLS",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 437,
+            "arrival": "13:30",
+            "departure": null,
+            "day": 3,
+            "departureDay": 3,
+            "distance": 3038,
+            "isHalt": true,
+            "platform": "7"
+          },
+          "live": {
+            "type": "upcoming",
+            "startDate": "2026-12-17",
+            "expectedArrivalTime": "2026-12-19T15:56:00+05:30",
+            "delayMinutes": 146
+          }
+        },
+        {
+          "train": {
+            "number": "14619",
+            "name": "Tripura Sundari Express",
+            "type": "Mail/Express",
+            "source": "AGTL",
+            "destination": "FZR",
+            "runDays": [
+              "thu"
+            ]
+          },
+          "stop": {
+            "sequence": 386,
+            "arrival": "12:50",
+            "departure": "13:05",
+            "day": 3,
+            "departureDay": 3,
+            "distance": 2469,
+            "isHalt": true,
+            "platform": "6"
+          },
+          "live": {
+            "type": "upcoming",
+            "startDate": "2026-12-17",
+            "expectedArrivalTime": "2026-12-19T16:56:00+05:30",
+            "expectedDepartureTime": "2026-12-19T17:11:00+05:30",
+            "delayMinutes": 246
+          }
+        },
+        {
+          "train": {
+            "number": "82501",
+            "name": "New Delhi IRCTC Tejas Express",
+            "type": "Tejas Express",
+            "source": "LJN",
+            "destination": "NDLS",
+            "runDays": [
+              "mon",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 79,
+            "arrival": "12:40",
+            "departure": null,
+            "day": 1,
+            "departureDay": 1,
+            "distance": 512.2,
+            "isHalt": true,
+            "platform": "10"
+          },
+          "live": {
+            "type": "upcoming",
+            "startDate": "2026-12-19",
+            "expectedArrivalTime": "2026-12-19T17:35:00+05:30",
+            "delayMinutes": 295
+          }
+        },
+        {
+          "train": {
+            "number": "13292",
+            "name": "Rgd Shramjeevi Express",
+            "type": "Rajdhani Express",
+            "source": "NDLS",
+            "destination": "RGD",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 1,
+            "arrival": null,
+            "departure": "13:10",
+            "day": 1,
+            "departureDay": 1,
+            "distance": 0,
+            "isHalt": true,
+            "platform": null
+          },
+          "live": {
+            "type": "scheduled",
+            "startDate": "2026-12-19",
+            "expectedDepartureTime": "2026-12-19T13:10:00+05:30"
+          }
+        },
+        {
+          "train": {
+            "number": "20807",
+            "name": "Hirakud Express",
+            "type": "Superfast Express",
+            "source": "VSKP",
+            "destination": "ASR",
+            "runDays": [
+              "tue",
+              "fri",
+              "sat"
+            ]
+          },
+          "stop": {
+            "sequence": 287,
+            "arrival": "14:30",
+            "departure": "14:45",
+            "day": 2,
+            "departureDay": 2,
+            "distance": 2123.1,
+            "isHalt": true,
+            "platform": "6"
+          },
+          "live": {
+            "type": "upcoming",
+            "startDate": "2026-12-18",
+            "expectedArrivalTime": "2026-12-19T20:27:00+05:30",
+            "expectedDepartureTime": "2026-12-19T20:42:00+05:30",
+            "delayMinutes": 357
+          }
+        },
+        {
+          "train": {
+            "number": "02570",
+            "name": "Darbhanga Special Fare Clone Special",
+            "type": "Train on Demand",
+            "source": "NDLS",
+            "destination": "DBG",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "stop": {
+            "sequence": 1,
+            "arrival": null,
+            "departure": "12:15",
+            "day": 1,
+            "departureDay": 1,
+            "distance": 0,
+            "isHalt": true,
+            "platform": "13"
+          },
+          "live": {
+            "type": "departed",
+            "startDate": "2026-12-19",
+            "departedAt": "2026-12-19T12:43:00+05:30",
+            "expectedDepartureTime": "2026-12-19T12:43:00+05:30",
+            "delayMinutes": 28
+          }
+        }
+      ],
+      "count": 24
+    },
+    "meta": {
+      "timestamp": "2026-12-19T12:46:56+05:30",
+      "traceId": "bf59d923-ee7e-4324-83cc-e16b161467bc",
+      "source": "hybrid",
+      "executionTime": 22
+    }
+  }
+}

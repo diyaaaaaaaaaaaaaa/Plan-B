@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/live/12006?date=2026-12-19"
+  },
+  "status": 500,
+  "fetchedAt": "2026-12-19T07:15:51.315Z",
+  "ms": 128,
+  "usageHeaders": {
+    "cf-cache-status": "DYNAMIC",
+    "ratelimit-limit": "10",
+    "ratelimit-policy": "10;w=60",
+    "ratelimit-remaining": "9",
+    "ratelimit-reset": "60"
+  },
+  "body": {
+    "success": false,
+    "error": "Failed to fetch live status. Please try again.",
+    "_time": 32.922,
+    "message": "Failed to fetch live status. Please try again.",
+    "code": "INTERNAL_SERVER_ERROR"
+  }
+}

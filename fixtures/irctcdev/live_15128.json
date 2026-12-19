@@ -1,0 +1,25 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/live/15128?date=2026-12-19"
+  },
+  "status": 404,
+  "fetchedAt": "2026-12-19T07:15:51.409Z",
+  "ms": 92,
+  "usageHeaders": {
+    "cf-cache-status": "DYNAMIC",
+    "ratelimit-limit": "10",
+    "ratelimit-policy": "10;w=60",
+    "ratelimit-remaining": "8",
+    "ratelimit-reset": "60"
+  },
+  "body": {
+    "success": false,
+    "code": "NO_LIVE_DATA",
+    "error": "No live running data available for train 15128 on 2026-12-19.",
+    "source": "irctc-api",
+    "cachedAt": "2026-12-19T07:14:44.021Z",
+    "_time": 7.221,
+    "message": "No live running data available for train 15128 on 2026-12-19."
+  }
+}

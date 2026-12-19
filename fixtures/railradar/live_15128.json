@@ -1,0 +1,74 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/trains/15128/live?date=2026-12-19"
+  },
+  "status": 200,
+  "fetchedAt": "2026-12-19T07:16:55.684Z",
+  "ms": 665,
+  "usageHeaders": {
+    "x-ratelimit-limit-min": "30",
+    "x-ratelimit-limit-month": "500",
+    "x-ratelimit-remaining-min": "27",
+    "x-ratelimit-remaining-month": "497"
+  },
+  "body": {
+    "success": true,
+    "data": {
+      "trainNumber": "15128",
+      "trainName": "Kashi Vishwanath Express",
+      "startDate": "2026-12-19",
+      "lastUpdatedAt": "2026-12-19T03:35:04+05:30",
+      "status": "cancelled",
+      "train": {
+        "number": "15128",
+        "name": "Kashi Vishwanath Express",
+        "type": "Mail/Express",
+        "category": "Express",
+        "source": {
+          "code": "NDLS",
+          "name": "New Delhi",
+          "lat": 28.64177,
+          "lng": 77.22027
+        },
+        "destination": {
+          "code": "BNRS",
+          "name": "Banaras",
+          "lat": 25.29926,
+          "lng": 82.97177
+        },
+        "runDays": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "distance": 794.3,
+        "duration": 1025,
+        "avgSpeed": 46.5,
+        "maxSpeed": 84,
+        "totalHalts": 35,
+        "returnTrain": "15127",
+        "coachPosition": "ENG-LPR-GEN-GEN-H1-A2-A1-B6-B5-B4-B3-B2-B1-M2-M1-S5-S4-S3-S2-S1-GEN-GEN-SLRD"
+      },
+      "isLive": true,
+      "trackingMode": "none",
+      "route": [],
+      "exceptions": [
+        {
+          "type": "CANCELLED",
+          "message": "[Train is Cancelled]"
+        }
+      ]
+    },
+    "meta": {
+      "timestamp": "2026-12-19T12:46:55+05:30",
+      "traceId": "9b41256d-5556-4f3a-ae41-6aba0c124b4b",
+      "source": "hybrid",
+      "executionTime": 3
+    }
+  }
+}

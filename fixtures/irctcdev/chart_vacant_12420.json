@@ -1,0 +1,1224 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/trains/12420/chart-vacant?boardingStation=NDLS&date=2026-12-19&class=ALL"
+  },
+  "status": 200,
+  "fetchedAt": "2026-12-19T07:14:45.771Z",
+  "ms": 91,
+  "usageHeaders": {
+    "cache-control": "public, max-age=600, stale-while-revalidate=3000",
+    "cf-cache-status": "DYNAMIC",
+    "ratelimit-limit": "10",
+    "ratelimit-policy": "10;w=60",
+    "ratelimit-remaining": "5",
+    "ratelimit-reset": "38",
+    "x-cache": "STALE"
+  },
+  "body": {
+    "success": true,
+    "trainNumber": "12420",
+    "trainName": "GOMTI EXPRESS",
+    "boardingStation": "NDLS",
+    "boardingDetails": {
+      "code": "NDLS",
+      "userBoardingDate": "2026-12-19",
+      "dayOffset": 0
+    },
+    "originStation": "NDLS",
+    "originJourneyDate": "2026-12-19",
+    "from": "NDLS",
+    "to": "LKO",
+    "date": "2026-12-19",
+    "chartStatus": {
+      "isChartPrepared": true,
+      "phase": "FIRST_CHART",
+      "firstChartTime": "2026-12-18 20:59:12",
+      "currentChartTime": null,
+      "remoteStation": "NDLS",
+      "nextRemoteStation": "ALJN"
+    },
+    "totalVacantBerths": 107,
+    "summaryByClass": {
+      "CC": 107,
+      "2S": 0,
+      "1A": 0,
+      "2A": 0
+    },
+    "vacantBerths": [
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 10,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "6",
+        "from": "CNB",
+        "to": "LKO"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 11,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "6",
+        "from": "CNB",
+        "to": "LKO"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 14,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "5",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 12,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "6",
+        "from": "CNB",
+        "to": "LKO"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 14,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "5",
+        "from": "PHD",
+        "to": "LKO"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 15,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "8",
+        "from": "CNB",
+        "to": "LKO"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 18,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "7",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 26,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "12",
+        "from": "HRS",
+        "to": "TDL"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 25,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "12",
+        "from": "RURA",
+        "to": "LKO"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 1,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "1",
+        "from": "NDLS",
+        "to": "LKO"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 41,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "16",
+        "from": "SKB",
+        "to": "ETW"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 21,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "10",
+        "from": "CNB",
+        "to": "LKO"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 4,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "2",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 44,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "15",
+        "from": "SKB",
+        "to": "ETW"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 4,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "2",
+        "from": "ON",
+        "to": "LKO"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 6,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "4",
+        "from": "PHD",
+        "to": "LKO"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 7,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "4",
+        "from": "PHD",
+        "to": "LKO"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 9,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "3",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 8,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "3",
+        "from": "PHD",
+        "to": "LKO"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 9,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "3",
+        "from": "PHD",
+        "to": "LKO"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 35,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "16",
+        "from": "NDLS",
+        "to": "ALJN"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 12,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "6",
+        "from": "SKB",
+        "to": "ETW"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 34,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "13",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 35,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "16",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 36,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "16",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 16,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "8",
+        "from": "PHD",
+        "to": "LKO"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 78,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "29",
+        "from": "NDLS",
+        "to": "ALJN"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 47,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "18",
+        "from": "FZD",
+        "to": "ETW"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 27,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "12",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 20,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "10",
+        "from": "PHD",
+        "to": "LKO"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 61,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "24",
+        "from": "KRJ",
+        "to": "ALJN"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 42,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "16",
+        "from": "SKB",
+        "to": "ETW"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 63,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "23",
+        "from": "KRJ",
+        "to": "ALJN"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 64,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "23",
+        "from": "KRJ",
+        "to": "ALJN"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 25,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "12",
+        "from": "JJK",
+        "to": "LKO"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 46,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "18",
+        "from": "SKB",
+        "to": "ETW"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 8,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "3",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 29,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "11",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 49,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "17",
+        "from": "FZD",
+        "to": "ETW"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 11,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "6",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 55,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "22",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 33,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "13",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 53,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "19",
+        "from": "FZD",
+        "to": "ETW"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 54,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "19",
+        "from": "SKB",
+        "to": "ETW"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 56,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "22",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 77,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "29",
+        "from": "NDLS",
+        "to": "ALJN"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 49,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "17",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 48,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "17",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 67,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "26",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 40,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "16",
+        "from": "SKB",
+        "to": "ETW"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 24,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "9",
+        "from": "SKB",
+        "to": "ETW"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 62,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "24",
+        "from": "KRJ",
+        "to": "ALJN"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 20,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "10",
+        "from": "CNB",
+        "to": "LKO"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 21,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "10",
+        "from": "HRS",
+        "to": "TDL"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 45,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "18",
+        "from": "TDL",
+        "to": "ETW"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 39,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "15",
+        "from": "FZD",
+        "to": "ETW"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 28,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "11",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 18,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "7",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 16,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "8",
+        "from": "KRJ",
+        "to": "ALJN"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 29,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "11",
+        "from": "CNB",
+        "to": "LKO"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 74,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "27",
+        "from": "CNB",
+        "to": "LKO"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 53,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "19",
+        "from": "FZD",
+        "to": "ETW"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 55,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "22",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 11,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "6",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 10,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "6",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 69,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "25",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 68,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "25",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 60,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "24",
+        "from": "KRJ",
+        "to": "ALJN"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 21,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "10",
+        "from": "CNB",
+        "to": "LKO"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 62,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "24",
+        "from": "PHD",
+        "to": "LKO"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 42,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "16",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 20,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "10",
+        "from": "HRS",
+        "to": "TDL"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 40,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "16",
+        "from": "NDLS",
+        "to": "ALJN"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 47,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "18",
+        "from": "SKB",
+        "to": "ETW"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 56,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "22",
+        "from": "PHD",
+        "to": "LKO"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 55,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "22",
+        "from": "PHD",
+        "to": "LKO"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 56,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "22",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 75,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "30",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 54,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "19",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 12,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "6",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 31,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "14",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 68,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "25",
+        "from": "CNB",
+        "to": "LKO"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 26,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "12",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 23,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "9",
+        "from": "SKB",
+        "to": "ETW"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 63,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "23",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 61,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "24",
+        "from": "PHD",
+        "to": "LKO"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 59,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "21",
+        "from": "CNB",
+        "to": "LKO"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 58,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "21",
+        "from": "CNB",
+        "to": "LKO"
+      },
+      {
+        "coach": "C1",
+        "class": "CC",
+        "berthNo": 48,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "17",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 58,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "21",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 57,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "22",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 76,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "30",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 73,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "27",
+        "from": "PHD",
+        "to": "LKO"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 30,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "14",
+        "from": "CNB",
+        "to": "LKO"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 69,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "25",
+        "from": "CNB",
+        "to": "LKO"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 46,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "18",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 60,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "24",
+        "from": "PHD",
+        "to": "LKO"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 19,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "7",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 78,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "29",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 77,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "29",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 32,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "14",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 65,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "26",
+        "from": "PHD",
+        "to": "LKO"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 57,
+        "berthType": "A",
+        "berthCode": "A",
+        "cabin": "22",
+        "from": "PHD",
+        "to": "LKO"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 50,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "20",
+        "from": "FZD",
+        "to": "ETW"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 66,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "26",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 59,
+        "berthType": "W",
+        "berthCode": "W",
+        "cabin": "21",
+        "from": "NDLS",
+        "to": "GZB"
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "berthNo": 51,
+        "berthType": "T",
+        "berthCode": "T",
+        "cabin": "20",
+        "from": "ALJN",
+        "to": "TDL"
+      }
+    ],
+    "coaches": [
+      {
+        "coach": "C1",
+        "class": "CC",
+        "position": 0,
+        "vacantBerths": 0
+      },
+      {
+        "coach": "C2",
+        "class": "CC",
+        "position": 0,
+        "vacantBerths": 0
+      },
+      {
+        "coach": "D10",
+        "class": "2S",
+        "position": 0,
+        "vacantBerths": 0
+      },
+      {
+        "coach": "D11",
+        "class": "2S",
+        "position": 0,
+        "vacantBerths": 0
+      },
+      {
+        "coach": "D12",
+        "class": "2S",
+        "position": 0,
+        "vacantBerths": 0
+      },
+      {
+        "coach": "D1",
+        "class": "2S",
+        "position": 0,
+        "vacantBerths": 0
+      },
+      {
+        "coach": "D2",
+        "class": "2S",
+        "position": 0,
+        "vacantBerths": 0
+      },
+      {
+        "coach": "D3",
+        "class": "2S",
+        "position": 0,
+        "vacantBerths": 0
+      },
+      {
+        "coach": "D4",
+        "class": "2S",
+        "position": 0,
+        "vacantBerths": 0
+      },
+      {
+        "coach": "D5",
+        "class": "2S",
+        "position": 0,
+        "vacantBerths": 0
+      },
+      {
+        "coach": "D6",
+        "class": "2S",
+        "position": 0,
+        "vacantBerths": 0
+      },
+      {
+        "coach": "D7",
+        "class": "2S",
+        "position": 0,
+        "vacantBerths": 0
+      },
+      {
+        "coach": "D8",
+        "class": "2S",
+        "position": 0,
+        "vacantBerths": 0
+      },
+      {
+        "coach": "D9",
+        "class": "2S",
+        "position": 0,
+        "vacantBerths": 0
+      },
+      {
+        "coach": "HA1",
+        "class": "1A",
+        "position": 0,
+        "vacantBerths": 0
+      },
+      {
+        "coach": "HA1",
+        "class": "2A",
+        "position": 0,
+        "vacantBerths": 0
+      }
+    ],
+    "source": "irctc-api",
+    "syncedAt": "2026-12-19T02:13:43.065Z",
+    "_time": 6.052,
+    "_cached": true,
+    "_stale": true
+  }
+}

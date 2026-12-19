@@ -1,0 +1,900 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/trains/12006"
+  },
+  "status": 200,
+  "fetchedAt": "2026-12-19T07:16:54.411Z",
+  "ms": 1184,
+  "usageHeaders": {
+    "x-ratelimit-limit-min": "30",
+    "x-ratelimit-limit-month": "500",
+    "x-ratelimit-remaining-min": "29",
+    "x-ratelimit-remaining-month": "499"
+  },
+  "body": {
+    "success": true,
+    "data": {
+      "train": {
+        "number": "12006",
+        "name": "Kalka - New Delhi Shatabdi Express",
+        "type": "Shatabdi Express",
+        "category": "Premium",
+        "source": {
+          "code": "KLK",
+          "name": "Kalka",
+          "lat": 30.83838,
+          "lng": 76.93225
+        },
+        "destination": {
+          "code": "NDLS",
+          "name": "New Delhi",
+          "lat": 28.64177,
+          "lng": 77.22027
+        },
+        "runDays": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "distance": 268.9,
+        "duration": 240,
+        "avgSpeed": 67.2,
+        "maxSpeed": 101.3,
+        "totalHalts": 6,
+        "returnTrain": "12005",
+        "coachPosition": "ENG-LPR-E2-E1-C14-C13-C12-C11-C10-C9-C8-C7-C6-C5-C4-C3-C2-C1-LPR",
+        "classes": [
+          "EC",
+          "CC"
+        ],
+        "availableClasses": [
+          "EC",
+          "CC"
+        ],
+        "hasReversal": false,
+        "isPrsBookable": true
+      },
+      "route": [
+        {
+          "sequence": 1,
+          "station": {
+            "code": "KLK",
+            "name": "Kalka",
+            "lat": 30.83838,
+            "lng": 76.93225
+          },
+          "isHalt": true,
+          "platform": "3",
+          "speedToNextStationKmph": 49.6,
+          "departure": "06:15",
+          "departureDay": 1,
+          "distance": 0,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0,
+          "coachPosition": "ENG-LPR-E2-E1-C14-C13-C12-C11-C10-C9-C8-C7-C6-C5-C4-C3-C2-C1-LPR"
+        },
+        {
+          "sequence": 2,
+          "station": {
+            "code": "SUPR",
+            "name": "Surajpur",
+            "lat": 30.781533,
+            "lng": 76.889232
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 49.6,
+          "arrival": "06:25",
+          "arrivalDay": 1,
+          "departure": "06:25",
+          "departureDay": 1,
+          "distance": 8.6,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 3,
+          "station": {
+            "code": "CNDM",
+            "name": "Chandi Mandir",
+            "lat": 30.727089,
+            "lng": 76.887047
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 49.6,
+          "arrival": "06:34",
+          "arrivalDay": 1,
+          "departure": "06:34",
+          "departureDay": 1,
+          "distance": 15.6,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 4,
+          "station": {
+            "code": "CDG",
+            "name": "Chandigarh",
+            "lat": 30.70249,
+            "lng": 76.8221
+          },
+          "isHalt": true,
+          "platform": "1",
+          "speedToNextStationKmph": 67.2,
+          "arrival": "06:45",
+          "arrivalDay": 1,
+          "departure": "06:53",
+          "departureDay": 1,
+          "haltMinutes": 8,
+          "distance": 24.8,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0,
+          "coachPosition": "ENG-LPR-E2-E1-C14-C13-C12-C11-C10-C9-C8-C7-C6-C5-C4-C3-C2-C1-LPR"
+        },
+        {
+          "sequence": 5,
+          "station": {
+            "code": "GHG",
+            "name": "Ghagghar",
+            "lat": 30.61037,
+            "lng": 76.84809
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 67.2,
+          "arrival": "07:03",
+          "arrivalDay": 1,
+          "departure": "07:03",
+          "departureDay": 1,
+          "distance": 36,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 6,
+          "station": {
+            "code": "DHPR",
+            "name": "Dappar",
+            "lat": 30.51745,
+            "lng": 76.80764
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 67.2,
+          "arrival": "07:13",
+          "arrivalDay": 1,
+          "departure": "07:13",
+          "departureDay": 1,
+          "distance": 47,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 7,
+          "station": {
+            "code": "LLU",
+            "name": "Lalru",
+            "lat": 30.47956,
+            "lng": 76.7941
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 67.2,
+          "arrival": "07:17",
+          "arrivalDay": 1,
+          "departure": "07:17",
+          "departureDay": 1,
+          "distance": 51.5,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 8,
+          "station": {
+            "code": "DKT",
+            "name": "Dhulkot",
+            "lat": 30.396,
+            "lng": 76.78806
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 67.2,
+          "arrival": "07:26",
+          "arrivalDay": 1,
+          "departure": "07:26",
+          "departureDay": 1,
+          "distance": 61.6,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 9,
+          "station": {
+            "code": "UMB",
+            "name": "Ambala Cantt",
+            "lat": 30.338169,
+            "lng": 76.828548
+          },
+          "isHalt": true,
+          "platform": "1",
+          "speedToNextStationKmph": 84,
+          "arrival": "07:33",
+          "arrivalDay": 1,
+          "departure": "07:38",
+          "departureDay": 1,
+          "haltMinutes": 5,
+          "distance": 69.6,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0,
+          "coachPosition": "ENG-LPR-E2-E1-C14-C13-C12-C11-C10-C9-C8-C7-C6-C5-C4-C3-C2-C1-LPR"
+        },
+        {
+          "sequence": 10,
+          "station": {
+            "code": "MOY",
+            "name": "Mohri",
+            "lat": 30.25563,
+            "lng": 76.8502
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 84,
+          "arrival": "07:45",
+          "arrivalDay": 1,
+          "departure": "07:45",
+          "departureDay": 1,
+          "distance": 79.3,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 11,
+          "station": {
+            "code": "SHDM",
+            "name": "Shahbad Marknda",
+            "lat": 30.16583,
+            "lng": 76.86142
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 84,
+          "arrival": "07:52",
+          "arrivalDay": 1,
+          "departure": "07:52",
+          "departureDay": 1,
+          "distance": 89.4,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 12,
+          "station": {
+            "code": "DHMZ",
+            "name": "Dhola Mazra",
+            "lat": 30.11515,
+            "lng": 76.8535
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 84,
+          "arrival": "07:56",
+          "arrivalDay": 1,
+          "departure": "07:56",
+          "departureDay": 1,
+          "distance": 95.1,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 13,
+          "station": {
+            "code": "DPP",
+            "name": "Dhirpur",
+            "lat": 30.06657,
+            "lng": 76.84416
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 84,
+          "arrival": "08:00",
+          "arrivalDay": 1,
+          "departure": "08:00",
+          "departureDay": 1,
+          "distance": 100.6,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 14,
+          "station": {
+            "code": "DHKR",
+            "name": "Dhoda Khedi",
+            "lat": 30.01828,
+            "lng": 76.84231
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 84,
+          "arrival": "08:04",
+          "arrivalDay": 1,
+          "departure": "08:04",
+          "departureDay": 1,
+          "distance": 106.1,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 15,
+          "station": {
+            "code": "KKDE",
+            "name": "Kurukshetra Jn",
+            "lat": 29.969605,
+            "lng": 76.852186
+          },
+          "isHalt": true,
+          "platform": "2",
+          "speedToNextStationKmph": 101.3,
+          "arrival": "08:08",
+          "arrivalDay": 1,
+          "departure": "08:10",
+          "departureDay": 1,
+          "haltMinutes": 2,
+          "distance": 111.6,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0,
+          "coachPosition": "ENG-LPR-E2-E1-C14-C13-C12-C11-C10-C9-C8-C7-C6-C5-C4-C3-C2-C1-LPR"
+        },
+        {
+          "sequence": 16,
+          "station": {
+            "code": "AMIN",
+            "name": "Amin",
+            "lat": 29.90489,
+            "lng": 76.8998
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 101.3,
+          "arrival": "08:15",
+          "arrivalDay": 1,
+          "departure": "08:15",
+          "departureDay": 1,
+          "distance": 120.1,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 17,
+          "station": {
+            "code": "NLKR",
+            "name": "Nilokheri",
+            "lat": 29.83189,
+            "lng": 76.92521
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 101.3,
+          "arrival": "08:20",
+          "arrivalDay": 1,
+          "departure": "08:20",
+          "departureDay": 1,
+          "distance": 128.6,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 18,
+          "station": {
+            "code": "TRR",
+            "name": "Taraori",
+            "lat": 29.79788,
+            "lng": 76.9383
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 101.3,
+          "arrival": "08:22",
+          "arrivalDay": 1,
+          "departure": "08:22",
+          "departureDay": 1,
+          "distance": 132.6,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 19,
+          "station": {
+            "code": "BZK",
+            "name": "Bhaini Khurd",
+            "lat": 29.75212,
+            "lng": 76.95572
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 101.3,
+          "arrival": "08:26",
+          "arrivalDay": 1,
+          "departure": "08:26",
+          "departureDay": 1,
+          "distance": 138,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 20,
+          "station": {
+            "code": "KUN",
+            "name": "Karnal",
+            "lat": 29.695125,
+            "lng": 76.969602
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 101.3,
+          "arrival": "08:30",
+          "arrivalDay": 1,
+          "departure": "08:30",
+          "departureDay": 1,
+          "distance": 144.8,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 21,
+          "station": {
+            "code": "BZJT",
+            "name": "Bazida Jatan",
+            "lat": 29.61343,
+            "lng": 76.9652
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 101.3,
+          "arrival": "08:35",
+          "arrivalDay": 1,
+          "departure": "08:35",
+          "departureDay": 1,
+          "distance": 154.2,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 22,
+          "station": {
+            "code": "GRA",
+            "name": "Gharaunda",
+            "lat": 29.540914,
+            "lng": 76.965166
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 101.3,
+          "arrival": "08:40",
+          "arrivalDay": 1,
+          "departure": "08:40",
+          "departureDay": 1,
+          "distance": 162.3,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 23,
+          "station": {
+            "code": "KFU",
+            "name": "Kohand",
+            "lat": 29.495659,
+            "lng": 76.968345
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 101.3,
+          "arrival": "08:43",
+          "arrivalDay": 1,
+          "departure": "08:43",
+          "departureDay": 1,
+          "distance": 167.3,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 24,
+          "station": {
+            "code": "BBDE",
+            "name": "Babarpur",
+            "lat": 29.449781,
+            "lng": 76.966343
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 101.3,
+          "arrival": "08:46",
+          "arrivalDay": 1,
+          "departure": "08:46",
+          "departureDay": 1,
+          "distance": 172.4,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 25,
+          "station": {
+            "code": "PNP",
+            "name": "Panipat Jn",
+            "lat": 29.39037,
+            "lng": 76.96388
+          },
+          "isHalt": true,
+          "platform": "2",
+          "speedToNextStationKmph": 64.9,
+          "arrival": "08:50",
+          "arrivalDay": 1,
+          "departure": "08:52",
+          "departureDay": 1,
+          "haltMinutes": 2,
+          "distance": 179.1,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0,
+          "coachPosition": "ENG-LPR-E2-E1-C14-C13-C12-C11-C10-C9-C8-C7-C6-C5-C4-C3-C2-C1-LPR"
+        },
+        {
+          "sequence": 26,
+          "station": {
+            "code": "DWNA",
+            "name": "Diwana",
+            "lat": 29.317927,
+            "lng": 76.979983
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 64.9,
+          "arrival": "09:00",
+          "arrivalDay": 1,
+          "departure": "09:00",
+          "departureDay": 1,
+          "distance": 187.4,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 27,
+          "station": {
+            "code": "SMK",
+            "name": "Samalkha",
+            "lat": 29.241562,
+            "lng": 77.003131
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 64.9,
+          "arrival": "09:08",
+          "arrivalDay": 1,
+          "departure": "09:08",
+          "departureDay": 1,
+          "distance": 196.2,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 28,
+          "station": {
+            "code": "BDMJ",
+            "name": "Bhodwal Majri",
+            "lat": 29.18512,
+            "lng": 77.008229
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 64.9,
+          "arrival": "09:14",
+          "arrivalDay": 1,
+          "departure": "09:14",
+          "departureDay": 1,
+          "distance": 202.5,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 29,
+          "station": {
+            "code": "GNU",
+            "name": "Ganaur",
+            "lat": 29.131582,
+            "lng": 77.010849
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 64.9,
+          "arrival": "09:19",
+          "arrivalDay": 1,
+          "departure": "09:19",
+          "departureDay": 1,
+          "distance": 208.5,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 30,
+          "station": {
+            "code": "RUG",
+            "name": "Rajlu Garhi",
+            "lat": 29.090804,
+            "lng": 77.011949
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 64.9,
+          "arrival": "09:23",
+          "arrivalDay": 1,
+          "departure": "09:23",
+          "departureDay": 1,
+          "distance": 213,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 31,
+          "station": {
+            "code": "SLKN",
+            "name": "Sandal Kalan",
+            "lat": 29.06341,
+            "lng": 77.01264
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 64.9,
+          "arrival": "09:26",
+          "arrivalDay": 1,
+          "departure": "09:26",
+          "departureDay": 1,
+          "distance": 216,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 32,
+          "station": {
+            "code": "SNP",
+            "name": "Sonipat",
+            "lat": 28.98968,
+            "lng": 77.01652
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 64.9,
+          "arrival": "09:34",
+          "arrivalDay": 1,
+          "departure": "09:34",
+          "departureDay": 1,
+          "distance": 224.5,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 33,
+          "station": {
+            "code": "HNN",
+            "name": "Harana Kalan",
+            "lat": 28.945062,
+            "lng": 77.03871
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 64.9,
+          "arrival": "09:39",
+          "arrivalDay": 1,
+          "departure": "09:39",
+          "departureDay": 1,
+          "distance": 229.9,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 34,
+          "station": {
+            "code": "RDDE",
+            "name": "Rathdhana",
+            "lat": 28.903656,
+            "lng": 77.059041
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 64.9,
+          "arrival": "09:44",
+          "arrivalDay": 1,
+          "departure": "09:44",
+          "departureDay": 1,
+          "distance": 234.9,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 35,
+          "station": {
+            "code": "NUR",
+            "name": "Narela",
+            "lat": 28.846339,
+            "lng": 77.085437
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 64.9,
+          "arrival": "09:50",
+          "arrivalDay": 1,
+          "departure": "09:50",
+          "departureDay": 1,
+          "distance": 241.8,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 36,
+          "station": {
+            "code": "HUK",
+            "name": "Holambi Kalan",
+            "lat": 28.80158,
+            "lng": 77.10228
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 64.9,
+          "arrival": "09:55",
+          "arrivalDay": 1,
+          "departure": "09:55",
+          "departureDay": 1,
+          "distance": 247,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 37,
+          "station": {
+            "code": "KHKN",
+            "name": "Khera Kalan",
+            "lat": 28.769459,
+            "lng": 77.115893
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 64.9,
+          "arrival": "09:58",
+          "arrivalDay": 1,
+          "departure": "09:58",
+          "departureDay": 1,
+          "distance": 250.8,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 38,
+          "station": {
+            "code": "BHD",
+            "name": "Badli",
+            "lat": 28.74634,
+            "lng": 77.13736
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 64.9,
+          "arrival": "10:01",
+          "arrivalDay": 1,
+          "departure": "10:01",
+          "departureDay": 1,
+          "distance": 254.1,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 39,
+          "station": {
+            "code": "ANDI",
+            "name": "Adarsh Nagar Delhi",
+            "lat": 28.714384,
+            "lng": 77.16691
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 64.9,
+          "arrival": "10:06",
+          "arrivalDay": 1,
+          "departure": "10:06",
+          "departureDay": 1,
+          "distance": 258.7,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 40,
+          "station": {
+            "code": "DAZ",
+            "name": "Delhi Azadpur",
+            "lat": 28.703155,
+            "lng": 77.177261
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 64.9,
+          "arrival": "10:07",
+          "arrivalDay": 1,
+          "departure": "10:07",
+          "departureDay": 1,
+          "distance": 260.3,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 41,
+          "station": {
+            "code": "SZM",
+            "name": "Subzi Mandi",
+            "lat": 28.668412,
+            "lng": 77.200225
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 64.9,
+          "arrival": "10:11",
+          "arrivalDay": 1,
+          "departure": "10:11",
+          "departureDay": 1,
+          "distance": 264.9,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 42,
+          "station": {
+            "code": "DSB",
+            "name": "Sadar Bazar",
+            "lat": 28.65854,
+            "lng": 77.217
+          },
+          "isHalt": false,
+          "speedToNextStationKmph": 64.9,
+          "arrival": "10:13",
+          "arrivalDay": 1,
+          "departure": "10:13",
+          "departureDay": 1,
+          "distance": 267,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0
+        },
+        {
+          "sequence": 43,
+          "station": {
+            "code": "NDLS",
+            "name": "New Delhi",
+            "lat": 28.64177,
+            "lng": 77.22027
+          },
+          "isHalt": true,
+          "platform": "2",
+          "arrival": "10:15",
+          "arrivalDay": 1,
+          "distance": 268.9,
+          "isReversal": false,
+          "isReversed": false,
+          "legIndex": 0,
+          "coachPosition": "ENG-LPR-E2-E1-C14-C13-C12-C11-C10-C9-C8-C7-C6-C5-C4-C3-C2-C1-LPR"
+        }
+      ]
+    },
+    "meta": {
+      "timestamp": "2026-12-19T12:46:54+05:30",
+      "traceId": "0793eb28-612a-4440-9fe3-8f7147dab774",
+      "source": "database",
+      "executionTime": 8
+    }
+  }
+}

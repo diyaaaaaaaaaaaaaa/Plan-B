@@ -1,0 +1,239 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/live/12420?date=2026-12-19"
+  },
+  "status": 200,
+  "fetchedAt": "2026-12-19T07:16:00.490Z",
+  "ms": 1207,
+  "usageHeaders": {
+    "cf-cache-status": "DYNAMIC",
+    "ratelimit-limit": "10",
+    "ratelimit-policy": "10;w=60",
+    "ratelimit-remaining": "6",
+    "ratelimit-reset": "52"
+  },
+  "body": {
+    "success": true,
+    "data": {
+      "trainNumber": "12420",
+      "trainName": "Gomti Express",
+      "currentLocation": "New Delhi",
+      "locationStatus": "yet to start",
+      "currentDelayMin": null,
+      "currentDelayStr": null,
+      "lastUpdated": "18 Dec 2026 00:05",
+      "totalDistanceKm": 515,
+      "totalHalts": 16,
+      "stops": [
+        {
+          "stationName": "New Delhi",
+          "day": 1,
+          "date": "19-Dec",
+          "arrives": null,
+          "departs": "12:55",
+          "delayMin": 0,
+          "delayStr": "Right Time",
+          "isOnTime": true,
+          "status": "upcoming",
+          "distanceKm": 0
+        },
+        {
+          "stationName": "Ghaziabad",
+          "day": 1,
+          "date": "19-Dec",
+          "arrives": "13:29",
+          "departs": "13:31",
+          "delayMin": 0,
+          "delayStr": "Right Time",
+          "isOnTime": true,
+          "status": "upcoming",
+          "distanceKm": 26
+        },
+        {
+          "stationName": "Khurja Jn",
+          "day": 1,
+          "date": "19-Dec",
+          "arrives": "14:16",
+          "departs": "14:18",
+          "delayMin": 0,
+          "delayStr": "Right Time",
+          "isOnTime": true,
+          "status": "upcoming",
+          "distanceKm": 88
+        },
+        {
+          "stationName": "Aligarh Jn",
+          "day": 1,
+          "date": "19-Dec",
+          "arrives": "14:46",
+          "departs": "14:51",
+          "delayMin": 0,
+          "delayStr": "Right Time",
+          "isOnTime": true,
+          "status": "upcoming",
+          "distanceKm": 132
+        },
+        {
+          "stationName": "Hathras Jn",
+          "day": 1,
+          "date": "19-Dec",
+          "arrives": "15:08",
+          "departs": "15:10",
+          "delayMin": 0,
+          "delayStr": "Right Time",
+          "isOnTime": true,
+          "status": "upcoming",
+          "distanceKm": 162
+        },
+        {
+          "stationName": "Tundla Jn",
+          "day": 1,
+          "date": "19-Dec",
+          "arrives": "15:55",
+          "departs": "15:57",
+          "delayMin": 0,
+          "delayStr": "Right Time",
+          "isOnTime": true,
+          "status": "upcoming",
+          "distanceKm": 210
+        },
+        {
+          "stationName": "Firozabad",
+          "day": 1,
+          "date": "19-Dec",
+          "arrives": "16:13",
+          "departs": "16:15",
+          "delayMin": 0,
+          "delayStr": "Right Time",
+          "isOnTime": true,
+          "status": "upcoming",
+          "distanceKm": 226
+        },
+        {
+          "stationName": "Shikohabad Jn",
+          "day": 1,
+          "date": "19-Dec",
+          "arrives": "16:35",
+          "departs": "16:37",
+          "delayMin": 0,
+          "delayStr": "Right Time",
+          "isOnTime": true,
+          "status": "upcoming",
+          "distanceKm": 246
+        },
+        {
+          "stationName": "Etawah Jn",
+          "day": 1,
+          "date": "19-Dec",
+          "arrives": "17:10",
+          "departs": "17:12",
+          "delayMin": 0,
+          "delayStr": "Right Time",
+          "isOnTime": true,
+          "status": "upcoming",
+          "distanceKm": 301
+        },
+        {
+          "stationName": "Bharthana",
+          "day": 1,
+          "date": "19-Dec",
+          "arrives": "17:30",
+          "departs": "17:31",
+          "delayMin": 0,
+          "delayStr": "Right Time",
+          "isOnTime": true,
+          "status": "upcoming",
+          "distanceKm": 321
+        },
+        {
+          "stationName": "Phaphund",
+          "day": 1,
+          "date": "19-Dec",
+          "arrives": "17:54",
+          "departs": "17:55",
+          "delayMin": 0,
+          "delayStr": "Right Time",
+          "isOnTime": true,
+          "status": "upcoming",
+          "distanceKm": 358
+        },
+        {
+          "stationName": "Jhinjhak",
+          "day": 1,
+          "date": "19-Dec",
+          "arrives": "18:09",
+          "departs": "18:10",
+          "delayMin": 0,
+          "delayStr": "Right Time",
+          "isOnTime": true,
+          "status": "upcoming",
+          "distanceKm": 378
+        },
+        {
+          "stationName": "Rura",
+          "day": 1,
+          "date": "19-Dec",
+          "arrives": "18:25",
+          "departs": "18:26",
+          "delayMin": 0,
+          "delayStr": "Right Time",
+          "isOnTime": true,
+          "status": "upcoming",
+          "distanceKm": 396
+        },
+        {
+          "stationName": "Panki Dham",
+          "day": 1,
+          "date": "19-Dec",
+          "arrives": "19:00",
+          "departs": "19:02",
+          "delayMin": 0,
+          "delayStr": "Right Time",
+          "isOnTime": true,
+          "status": "upcoming",
+          "distanceKm": 430
+        },
+        {
+          "stationName": "Kanpur Central",
+          "day": 1,
+          "date": "19-Dec",
+          "arrives": "19:45",
+          "departs": "19:50",
+          "delayMin": 0,
+          "delayStr": "Right Time",
+          "isOnTime": true,
+          "status": "upcoming",
+          "distanceKm": 441
+        },
+        {
+          "stationName": "Unnao Jn",
+          "day": 1,
+          "date": "19-Dec",
+          "arrives": "20:16",
+          "departs": "20:18",
+          "delayMin": 0,
+          "delayStr": "Right Time",
+          "isOnTime": true,
+          "status": "upcoming",
+          "distanceKm": 458
+        },
+        {
+          "stationName": "Lucknow Nr",
+          "day": 1,
+          "date": "19-Dec",
+          "arrives": "21:30",
+          "departs": null,
+          "delayMin": 0,
+          "delayStr": "Right Time",
+          "isOnTime": true,
+          "status": "upcoming",
+          "distanceKm": 514
+        }
+      ],
+      "updatedAt": "2026-12-19T07:16:00.680Z"
+    },
+    "source": "irctc-api",
+    "_time": 876.399
+  }
+}

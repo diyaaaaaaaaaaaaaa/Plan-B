@@ -1,0 +1,730 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/live/station/NDLS?hours=2"
+  },
+  "status": 200,
+  "fetchedAt": "2026-12-19T07:14:45.097Z",
+  "ms": 1218,
+  "usageHeaders": {
+    "cf-cache-status": "DYNAMIC",
+    "ratelimit-limit": "10",
+    "ratelimit-policy": "10;w=60",
+    "ratelimit-remaining": "7",
+    "ratelimit-reset": "39"
+  },
+  "body": {
+    "success": true,
+    "stationCode": "NDLS",
+    "stationName": "NEW DELHI",
+    "totalTrains": 26,
+    "trains": [
+      {
+        "trainNo": "64434",
+        "trainName": "DLI-GZB EMU",
+        "route": "DLI-GZB",
+        "trainType": "EMU GEN",
+        "platform": {
+          "number": "11",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "11:58",
+          "actualOrEstimated": "11:58*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        },
+        "departure": {
+          "isDestination": false,
+          "scheduled": "12:00",
+          "actualOrEstimated": "12:00*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        }
+      },
+      {
+        "trainNo": "02570",
+        "trainName": "NDLS DBG SF SPL",
+        "route": "NDLS-DBG",
+        "trainType": "TRAIN ON DEMAND 3A,3E,SL,GEN,PWD",
+        "platform": {
+          "number": "13",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": true,
+          "scheduled": null,
+          "actualOrEstimated": null,
+          "delay": "Originates Here",
+          "delayMinutes": 0,
+          "status": "SOURCE"
+        },
+        "departure": {
+          "isDestination": false,
+          "scheduled": "12:15",
+          "actualOrEstimated": "12:15*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        }
+      },
+      {
+        "trainNo": "12056",
+        "trainName": "JANSHATABDI EXP",
+        "route": "DDN-NDLS",
+        "trainType": "JAN SHATABDI CC,2S",
+        "platform": {
+          "number": "2",
+          "isProvisional": false
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "11:05",
+          "actualOrEstimated": "12:31",
+          "delay": "01:26 Hrs.",
+          "delayMinutes": 86,
+          "status": "DELAYED"
+        },
+        "departure": {
+          "isDestination": true,
+          "scheduled": null,
+          "actualOrEstimated": null,
+          "delay": "Terminates Here",
+          "delayMinutes": 0,
+          "status": "DESTINATION"
+        }
+      },
+      {
+        "trainNo": "12274",
+        "trainName": "HWH DURONTO EXP",
+        "route": "NDLS-HWH",
+        "trainType": "DURONTO EXPRESS 1A,2A,3A,3E,SL,GEN,PWD",
+        "platform": {
+          "number": "5",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": true,
+          "scheduled": null,
+          "actualOrEstimated": null,
+          "delay": "Originates Here",
+          "delayMinutes": 0,
+          "status": "SOURCE"
+        },
+        "departure": {
+          "isDestination": false,
+          "scheduled": "12:35",
+          "actualOrEstimated": "12:35*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        }
+      },
+      {
+        "trainNo": "12566",
+        "trainName": "BIHAR S KRANTI",
+        "route": "NDLS-DBG",
+        "trainType": "SUPERFAST 1A,2A,3A,3E,SL,GEN,PWD",
+        "platform": {
+          "number": "16",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": true,
+          "scheduled": null,
+          "actualOrEstimated": null,
+          "delay": "Originates Here",
+          "delayMinutes": 0,
+          "status": "SOURCE"
+        },
+        "departure": {
+          "isDestination": false,
+          "scheduled": "12:45",
+          "actualOrEstimated": "12:45*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        }
+      },
+      {
+        "trainNo": "12420",
+        "trainName": "GOMTI EXPRESS",
+        "route": "NDLS-LKO",
+        "trainType": "SUPERFAST 1A,2A,CC,2S,GEN,PWD",
+        "platform": {
+          "number": "12",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": true,
+          "scheduled": null,
+          "actualOrEstimated": null,
+          "delay": "Originates Here",
+          "delayMinutes": 0,
+          "status": "SOURCE"
+        },
+        "departure": {
+          "isDestination": false,
+          "scheduled": "12:55",
+          "actualOrEstimated": "12:55*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        }
+      },
+      {
+        "trainNo": "12716",
+        "trainName": "SACHKHAND EXP",
+        "route": "ASR-NED",
+        "trainType": "SUPERFAST 1A,2A,3A,SL,GEN",
+        "platform": {
+          "number": "7",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "12:45",
+          "actualOrEstimated": "12:53*",
+          "delay": "8 Mins.",
+          "delayMinutes": 8,
+          "status": "DELAYED"
+        },
+        "departure": {
+          "isDestination": false,
+          "scheduled": "13:00",
+          "actualOrEstimated": "13:00*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        }
+      },
+      {
+        "trainNo": "64057",
+        "trainName": "PWL-GZB EMU",
+        "route": "PWL-GZB",
+        "trainType": "EMU GEN",
+        "platform": {
+          "number": "3",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "12:20",
+          "actualOrEstimated": "13:02*",
+          "delay": "42 Mins.",
+          "delayMinutes": 42,
+          "status": "DELAYED"
+        },
+        "departure": {
+          "isDestination": false,
+          "scheduled": "12:22",
+          "actualOrEstimated": "13:03*",
+          "delay": "41 Mins.",
+          "delayMinutes": 41,
+          "status": "DELAYED"
+        }
+      },
+      {
+        "trainNo": "22361",
+        "trainName": "AMRIT BHARAT EXP",
+        "route": "RJPB-NDLS",
+        "trainType": "AMRIT BHARAT SL,GEN,PWD",
+        "platform": {
+          "number": "16",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "13:10",
+          "actualOrEstimated": "13:10*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        },
+        "departure": {
+          "isDestination": true,
+          "scheduled": null,
+          "actualOrEstimated": null,
+          "delay": "Terminates Here",
+          "delayMinutes": 0,
+          "status": "DESTINATION"
+        }
+      },
+      {
+        "trainNo": "12392",
+        "trainName": "SHRAMJIVI EXP",
+        "route": "NDLS-RGD",
+        "trainType": "SUPERFAST 1A,2A,3A,SL,GEN,PWD",
+        "platform": {
+          "number": "8",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": true,
+          "scheduled": null,
+          "actualOrEstimated": null,
+          "delay": "Originates Here",
+          "delayMinutes": 0,
+          "status": "SOURCE"
+        },
+        "departure": {
+          "isDestination": false,
+          "scheduled": "13:10",
+          "actualOrEstimated": "13:10*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        }
+      },
+      {
+        "trainNo": "64052",
+        "trainName": "GZB-PWL EMU",
+        "route": "GZB-PWL",
+        "trainType": "EMU GEN",
+        "platform": {
+          "number": "4",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "12:38",
+          "actualOrEstimated": "13:16*",
+          "delay": "38 Mins.",
+          "delayMinutes": 38,
+          "status": "DELAYED"
+        },
+        "departure": {
+          "isDestination": false,
+          "scheduled": "12:40",
+          "actualOrEstimated": "13:17*",
+          "delay": "37 Mins.",
+          "delayMinutes": 37,
+          "status": "DELAYED"
+        }
+      },
+      {
+        "trainNo": "12715",
+        "trainName": "SACHKHAND SF EX",
+        "route": "NED-ASR",
+        "trainType": "SUPERFAST 1A,2A,3A,SL,GEN",
+        "platform": {
+          "number": "5",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "13:05",
+          "actualOrEstimated": "13:05*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        },
+        "departure": {
+          "isDestination": false,
+          "scheduled": "13:20",
+          "actualOrEstimated": "13:20*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        }
+      },
+      {
+        "trainNo": "12423",
+        "trainName": "RAJDHANI EXP",
+        "route": "DBRG-NDLS",
+        "trainType": "RAJDHANI 1A,2A,3A",
+        "platform": {
+          "number": "15",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "10:30",
+          "actualOrEstimated": "13:24*",
+          "delay": "02:54 Hrs.",
+          "delayMinutes": 174,
+          "status": "DELAYED"
+        },
+        "departure": {
+          "isDestination": true,
+          "scheduled": null,
+          "actualOrEstimated": null,
+          "delay": "Terminates Here",
+          "delayMinutes": 0,
+          "status": "DESTINATION"
+        }
+      },
+      {
+        "trainNo": "64425",
+        "trainName": "GZB-NDLS EMU",
+        "route": "GZB-NDLS",
+        "trainType": "EMU GEN",
+        "platform": {
+          "number": "13",
+          "isProvisional": true
+        },
+        "hasCoachPosition": false,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "13:35",
+          "actualOrEstimated": "13:35*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        },
+        "departure": {
+          "isDestination": true,
+          "scheduled": null,
+          "actualOrEstimated": null,
+          "delay": "Terminates Here",
+          "delayMinutes": 0,
+          "status": "DESTINATION"
+        }
+      },
+      {
+        "trainNo": "64432",
+        "trainName": "NDLS-GZB EMU",
+        "route": "NDLS-GZB",
+        "trainType": "EMU GEN",
+        "platform": {
+          "number": "13",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": true,
+          "scheduled": null,
+          "actualOrEstimated": null,
+          "delay": "Originates Here",
+          "delayMinutes": 0,
+          "status": "SOURCE"
+        },
+        "departure": {
+          "isDestination": false,
+          "scheduled": "13:50",
+          "actualOrEstimated": "13:50*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        }
+      },
+      {
+        "trainNo": "16032",
+        "trainName": "ANDAMAN EXPRESS",
+        "route": "SVDK-MAS",
+        "trainType": "MAIL EXPRESS 2A,3A,SL,GEN,PWD",
+        "platform": {
+          "number": "6",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "13:35",
+          "actualOrEstimated": "13:35*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        },
+        "departure": {
+          "isDestination": false,
+          "scheduled": "14:00",
+          "actualOrEstimated": "14:00*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        }
+      },
+      {
+        "trainNo": "22415",
+        "trainName": "VANDE BHARAT EXP",
+        "route": "BSB-NDLS",
+        "trainType": "VANDE BHARAT CC",
+        "platform": {
+          "number": "12",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "14:05",
+          "actualOrEstimated": "14:05*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        },
+        "departure": {
+          "isDestination": true,
+          "scheduled": null,
+          "actualOrEstimated": null,
+          "delay": "Terminates Here",
+          "delayMinutes": 0,
+          "status": "DESTINATION"
+        }
+      },
+      {
+        "trainNo": "20503",
+        "trainName": "RAJDHANI EXP",
+        "route": "DBRG-NDLS",
+        "trainType": "RAJDHANI 1A,2A,3A",
+        "platform": {
+          "number": "15",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "13:38",
+          "actualOrEstimated": "14:09*",
+          "delay": "31 Mins.",
+          "delayMinutes": 31,
+          "status": "DELAYED"
+        },
+        "departure": {
+          "isDestination": true,
+          "scheduled": null,
+          "actualOrEstimated": null,
+          "delay": "Terminates Here",
+          "delayMinutes": 0,
+          "status": "DESTINATION"
+        }
+      },
+      {
+        "trainNo": "22478",
+        "trainName": "VANDE BHARAT EXP",
+        "route": "SVDK-NDLS",
+        "trainType": "VANDE BHARAT EC,CC",
+        "platform": {
+          "number": "3",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "14:00",
+          "actualOrEstimated": "14:13*",
+          "delay": "13 Mins.",
+          "delayMinutes": 13,
+          "status": "DELAYED"
+        },
+        "departure": {
+          "isDestination": true,
+          "scheduled": null,
+          "actualOrEstimated": null,
+          "delay": "Terminates Here",
+          "delayMinutes": 0,
+          "status": "DESTINATION"
+        }
+      },
+      {
+        "trainNo": "64013",
+        "trainName": "PWL-SSB EMU",
+        "route": "PWL-SSB",
+        "trainType": "EMU GEN",
+        "platform": {
+          "number": "1",
+          "isProvisional": true
+        },
+        "hasCoachPosition": false,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "14:19",
+          "actualOrEstimated": "14:19*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        },
+        "departure": {
+          "isDestination": false,
+          "scheduled": "14:21",
+          "actualOrEstimated": "14:21*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        }
+      },
+      {
+        "trainNo": "12057",
+        "trainName": "JANSHATABDI EXP",
+        "route": "NDLS-DLPC",
+        "trainType": "JAN SHATABDI CC,2S",
+        "platform": {
+          "number": "2",
+          "isProvisional": true
+        },
+        "hasCoachPosition": false,
+        "arrival": {
+          "isSource": true,
+          "scheduled": null,
+          "actualOrEstimated": null,
+          "delay": "Originates Here",
+          "delayMinutes": 0,
+          "status": "SOURCE"
+        },
+        "departure": {
+          "isDestination": false,
+          "scheduled": "14:35",
+          "actualOrEstimated": "14:35*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        }
+      },
+      {
+        "trainNo": "64037",
+        "trainName": "FDB-DLI MEMU",
+        "route": "FDB-DLI",
+        "trainType": "MEMU",
+        "platform": {
+          "number": "5",
+          "isProvisional": true
+        },
+        "hasCoachPosition": false,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "14:42",
+          "actualOrEstimated": "14:42*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        },
+        "departure": {
+          "isDestination": false,
+          "scheduled": "14:43",
+          "actualOrEstimated": "14:43*",
+          "delay": "On Time",
+          "delayMinutes": 0,
+          "status": "ON_TIME"
+        }
+      },
+      {
+        "trainNo": "12625",
+        "trainName": "KERALA SF EXP",
+        "route": "TVC-NDLS",
+        "trainType": "SUPERFAST 2A,3A,3E,SL,GEN,PWD",
+        "platform": {
+          "number": "7",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "13:30",
+          "actualOrEstimated": "14:58*",
+          "delay": "01:28 Hrs.",
+          "delayMinutes": 88,
+          "status": "DELAYED"
+        },
+        "departure": {
+          "isDestination": true,
+          "scheduled": null,
+          "actualOrEstimated": null,
+          "delay": "Terminates Here",
+          "delayMinutes": 0,
+          "status": "DESTINATION"
+        }
+      },
+      {
+        "trainNo": "14619",
+        "trainName": "TRIPURA SUNDARI",
+        "route": "AGTL-FZR",
+        "trainType": "MAIL EXPRESS 1A,2A,3A,3E,SL,GEN",
+        "platform": {
+          "number": "6",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "12:50",
+          "actualOrEstimated": "15:42*",
+          "delay": "02:52 Hrs.",
+          "delayMinutes": 172,
+          "status": "DELAYED"
+        },
+        "departure": {
+          "isDestination": false,
+          "scheduled": "13:05",
+          "actualOrEstimated": "15:47*",
+          "delay": "02:42 Hrs.",
+          "delayMinutes": 162,
+          "status": "DELAYED"
+        }
+      },
+      {
+        "trainNo": "82501",
+        "trainName": "IRCTC TEJAS EXP",
+        "route": "LJN-NDLS",
+        "trainType": "TEJAS EC,CC",
+        "platform": {
+          "number": "11",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "12:40",
+          "actualOrEstimated": "16:42*",
+          "delay": "04:02 Hrs.",
+          "delayMinutes": 242,
+          "status": "DELAYED"
+        },
+        "departure": {
+          "isDestination": true,
+          "scheduled": null,
+          "actualOrEstimated": null,
+          "delay": "Terminates Here",
+          "delayMinutes": 0,
+          "status": "DESTINATION"
+        }
+      },
+      {
+        "trainNo": "20807",
+        "trainName": "HIRAKUD EXPRESS",
+        "route": "VSKP-ASR",
+        "trainType": "SUPERFAST 2A,3A,3E,SL,GEN,PWD",
+        "platform": {
+          "number": "6",
+          "isProvisional": true
+        },
+        "hasCoachPosition": true,
+        "arrival": {
+          "isSource": false,
+          "scheduled": "14:30",
+          "actualOrEstimated": "18:36*",
+          "delay": "04:06 Hrs.",
+          "delayMinutes": 246,
+          "status": "DELAYED"
+        },
+        "departure": {
+          "isDestination": false,
+          "scheduled": "14:45",
+          "actualOrEstimated": "18:41*",
+          "delay": "03:56 Hrs.",
+          "delayMinutes": 236,
+          "status": "DELAYED"
+        }
+      }
+    ],
+    "hours": 2,
+    "toStation": null,
+    "queryTime": "2026-12-19T07:14:45.323Z",
+    "_time": 1115.407
+  }
+}

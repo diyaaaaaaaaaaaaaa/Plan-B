@@ -1,0 +1,110 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/trains/12420/fare?from=NDLS&to=LKO&class=all&quota=GN"
+  },
+  "status": 200,
+  "fetchedAt": "2026-12-19T07:14:46.498Z",
+  "ms": 725,
+  "usageHeaders": {
+    "cf-cache-status": "DYNAMIC",
+    "ratelimit-limit": "10",
+    "ratelimit-policy": "10;w=60",
+    "ratelimit-remaining": "4",
+    "ratelimit-reset": "38"
+  },
+  "body": {
+    "success": true,
+    "trainNumber": "12420",
+    "trainName": "Gomti Express",
+    "from": "NDLS",
+    "to": "LKO",
+    "quota": "GN",
+    "category": "Adult",
+    "availableClasses": [
+      {
+        "code": "1A",
+        "name": "First AC"
+      },
+      {
+        "code": "2A",
+        "name": "Second AC"
+      },
+      {
+        "code": "CC",
+        "name": "AC Chair Car"
+      },
+      {
+        "code": "2S",
+        "name": "Second Sitting"
+      }
+    ],
+    "availableQuotas": [
+      {
+        "code": "GN",
+        "name": "General Quota"
+      },
+      {
+        "code": "TQ",
+        "name": "Tatkal Quota"
+      }
+    ],
+    "totalClasses": 4,
+    "fares": [
+      {
+        "class": "1A",
+        "className": "First AC",
+        "totalFare": 2095,
+        "breakup": {
+          "baseFare": 1860,
+          "reservationCharge": 60,
+          "superfastCharge": 75,
+          "gst": 100,
+          "cateringCharge": 0,
+          "dynamicFare": 0
+        }
+      },
+      {
+        "class": "2A",
+        "className": "Second AC",
+        "totalFare": 1270,
+        "breakup": {
+          "baseFare": 1113,
+          "reservationCharge": 50,
+          "superfastCharge": 45,
+          "gst": 61,
+          "cateringCharge": 0,
+          "dynamicFare": 0
+        }
+      },
+      {
+        "class": "CC",
+        "className": "AC Chair Car",
+        "totalFare": 750,
+        "breakup": {
+          "baseFare": 625,
+          "reservationCharge": 40,
+          "superfastCharge": 45,
+          "gst": 36,
+          "cateringCharge": 0,
+          "dynamicFare": 0
+        }
+      },
+      {
+        "class": "2S",
+        "className": "Second Sitting",
+        "totalFare": 210,
+        "breakup": {
+          "baseFare": 180,
+          "reservationCharge": 15,
+          "superfastCharge": 15,
+          "gst": 0,
+          "cateringCharge": 0,
+          "dynamicFare": 0
+        }
+      }
+    ],
+    "_cached": false,
+    "_time": 470.084
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/trains/12006"
+  },
+  "status": 200,
+  "fetchedAt": "2026-12-19T07:14:22.833Z",
+  "ms": 106,
+  "usageHeaders": {
+    "cf-cache-status": "DYNAMIC",
+    "ratelimit-limit": "60",
+    "ratelimit-policy": "60;w=600",
+    "ratelimit-remaining": "59",
+    "ratelimit-reset": "600"
+  },
+  "body": {
+    "success": true,
+    "data": {
+      "trainNo": "12006",
+      "trainName": "KALKA SHTABDI EX",
+      "trainType": "SHATABDI",
+      "runningDays": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "totalDistance": 268,
+      "originCode": "KLK",
+      "destinationCode": "NDLS",
+      "stationCodes": [
+        "KLK",
+        "CDG",
+        "UMB",
+        "KKDE",
+        "PNP",
+        "NDLS"
+      ],
+      "stations": [
+        {
+          "seq": 1,
+          "code": "KLK",
+          "name": "KALKA",
+          "arrival": null,
+          "departure": "06:15",
+          "arrivalMin": null,
+          "departureMin": 375,
+          "dayOffset": 0,
+          "haltMinutes": 0,
+          "distanceKm": 0,
+          "lat": 30.8392295,
+          "lng": 76.9315647,
+          "arrivalDayOffset": null
+        },
+        {
+          "seq": 2,
+          "code": "CDG",
+          "name": "CHANDIGARH",
+          "arrival": "06:45",
+          "departure": "06:53",
+          "arrivalMin": 405,
+          "departureMin": 413,
+          "dayOffset": 0,
+          "haltMinutes": 8,
+          "distanceKm": 25,
+          "lat": 30.7021622,
+          "lng": 76.8214533,
+          "arrivalDayOffset": 0
+        },
+        {
+          "seq": 3,
+          "code": "UMB",
+          "name": "AMBALA CANT JN",
+          "arrival": "07:33",
+          "departure": "07:38",
+          "arrivalMin": 453,
+          "departureMin": 458,
+          "dayOffset": 0,
+          "haltMinutes": 5,
+          "distanceKm": 70,
+          "lat": 30.3382427,
+          "lng": 76.8286956,
+          "arrivalDayOffset": 0
+        },
+        {
+          "seq": 4,
+          "code": "KKDE",
+          "name": "KURUKSHETRA JN",
+          "arrival": "08:08",
+          "departure": "08:10",
+          "arrivalMin": 488,
+          "departureMin": 490,
+          "dayOffset": 0,
+          "haltMinutes": 2,
+          "distanceKm": 111,
+          "lat": 29.9698587,
+          "lng": 76.8517108,
+          "arrivalDayOffset": 0
+        },
+        {
+          "seq": 5,
+          "code": "PNP",
+          "name": "PANIPAT JN",
+          "arrival": "08:50",
+          "departure": "08:52",
+          "arrivalMin": 530,
+          "departureMin": 532,
+          "dayOffset": 0,
+          "haltMinutes": 2,
+          "distanceKm": 179,
+          "lat": 29.3903294,
+          "lng": 76.964085,
+          "arrivalDayOffset": 0
+        },
+        {
+          "seq": 6,
+          "code": "NDLS",
+          "name": "NEW DELHI",
+          "arrival": "10:15",
+          "departure": null,
+          "arrivalMin": 615,
+          "departureMin": null,
+          "dayOffset": 0,
+          "haltMinutes": 0,
+          "distanceKm": 268,
+          "lat": 28.6428915,
+          "lng": 77.2190894,
+          "arrivalDayOffset": 0
+        }
+      ],
+      "convertedAt": "2026-07-08T11:06:02.643Z",
+      "dataVersion": 2,
+      "source": "mntes"
+    },
+    "source": "irctc-api",
+    "_time": 4.289
+  }
+}
