@@ -74,11 +74,38 @@ function Connect({
 }) {
   const [consent, setConsent] = useState(false);
   const [code, setCode] = useState<OptinCode | null>(null);
+  // A connected number shows its saved consent; the consent box appears only to (re)connect.
+  const [reconnecting, setReconnecting] = useState(false);
   const self = who === 'self';
+  const asking = !code && (!ch.verified || reconnecting);
   return (
     <div className="wa-connect">
       <Status ch={ch} />
-      {!code && (
+      {ch.verified && !code && !reconnecting && (
+        <>
+          {ch.consentAt && (
+            <p className="muted small">
+              {self ? 'You' : 'Your family contact'} agreed to WhatsApp alerts on{' '}
+              {time(ch.consentAt)}.
+            </p>
+          )}
+          <div className="row wrap">
+            {ch.optedIn && (
+              <button
+                className="link"
+                disabled={busy}
+                onClick={() => run(async () => (await optOut(who), await reload()))}
+              >
+                Turn off WhatsApp alerts
+              </button>
+            )}
+            <button className="link" disabled={busy} onClick={() => setReconnecting(true)}>
+              {ch.optedIn ? 'Reconnect (new code)' : 'Turn alerts back on (new code)'}
+            </button>
+          </div>
+        </>
+      )}
+      {asking && (
         <>
           <label className="check">
             <input
@@ -90,12 +117,23 @@ function Connect({
               ? 'Send me journey alerts on WhatsApp'
               : `My family contact agreed to get my journey alerts on WhatsApp`}
           </label>
-          <button
-            disabled={busy || !consent}
-            onClick={() => run(async () => setCode(await requestOptin(who)))}
-          >
-            {ch.verified ? 'Reconnect WhatsApp' : 'Connect WhatsApp'}
-          </button>
+          <div className="row wrap">
+            <button
+              disabled={busy || !consent}
+              onClick={() => run(async () => setCode(await requestOptin(who)))}
+            >
+              {ch.verified ? 'Get a new code' : 'Connect WhatsApp'}
+            </button>
+            {reconnecting && (
+              <button
+                className="link"
+                disabled={busy}
+                onClick={() => (setReconnecting(false), setConsent(false))}
+              >
+                Cancel
+              </button>
+            )}
+          </div>
         </>
       )}
       {code && (
@@ -108,19 +146,20 @@ function Connect({
             <Step n={2} label="Confirm" href={code.startLink} text={`START ${code.code}`} />
           </ol>
           <small>The code works once, until {time(code.expiresAt)}.</small>
-          <button disabled={busy} onClick={() => run(async () => (await reload(), setCode(null)))}>
+          <button
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await reload();
+                setCode(null);
+                setReconnecting(false);
+                setConsent(false);
+              })
+            }
+          >
             I've sent both, check again
           </button>
         </>
-      )}
-      {ch.verified && ch.optedIn && !code && (
-        <button
-          className="link"
-          disabled={busy}
-          onClick={() => run(async () => (await optOut(who), await reload()))}
-        >
-          Turn off WhatsApp alerts
-        </button>
       )}
     </div>
   );
