@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { normalizePhone } from '@fogmode/core';
 import { getProfile, saveProfile, type Profile } from './api';
 import { WhatsAppPanels } from './WhatsApp';
+import { JourneyApp } from './journey/JourneyApp';
+import { useHash } from './journey/useHash';
 import {
   confirmSignup,
   currentUserEmail,
@@ -51,6 +53,7 @@ function useAction() {
 export function App() {
   const [view, setView] = useState<View>('loading');
   const [email, setEmail] = useState('');
+  const hash = useHash();
 
   useEffect(() => {
     currentUserEmail().then((e) => {
@@ -60,12 +63,19 @@ export function App() {
   }, []);
 
   if (view === 'loading') return <Shell>Loading…</Shell>;
+  if (view === 'profile' && hash.startsWith('#/journeys'))
+    return <JourneyApp onLogout={() => logout().then(() => setView('login'))} />;
   return (
     <Shell>
       {view === 'login' && <Login email={email} setEmail={setEmail} go={setView} />}
       {view === 'signup' && <SignUp setEmail={setEmail} go={setView} />}
       {view === 'confirm-signup' && <ConfirmSignUp email={email} go={setView} />}
       {view === 'otp' && <Otp email={email} go={setView} />}
+      {view === 'profile' && (
+        <p>
+          <a href="#/journeys">My journeys</a>
+        </p>
+      )}
       {view === 'profile' && (
         <ProfilePage email={email} onLogout={() => logout().then(() => setView('login'))} />
       )}
