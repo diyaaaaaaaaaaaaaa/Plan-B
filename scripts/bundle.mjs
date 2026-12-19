@@ -4,7 +4,7 @@
 import { build } from 'esbuild';
 import { rmSync } from 'node:fs';
 
-const FUNCTIONS = ['journeys'];
+const FUNCTIONS = ['journeys', 'poller'];
 
 for (const name of FUNCTIONS) {
   rmSync(`.build/${name}`, { recursive: true, force: true });

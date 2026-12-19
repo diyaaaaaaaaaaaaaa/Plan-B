@@ -54,14 +54,19 @@ const NOW = Date.parse('2026-12-19T10:00:00+05:30');
 let n = 0;
 function deps(over: Partial<Deps> = {}, map: Record<string, Schedule | Error> = schedules) {
   const s = memStore();
+  const monitorCalls: string[] = [];
   const d: Deps = {
     store: s.store,
+    monitor: {
+      start: async (id) => void monitorCalls.push(`start ${id}`),
+      stop: async (id) => void monitorCalls.push(`stop ${id}`),
+    },
     provider: providerOf(map),
     now: () => NOW,
     newId: () => `id${++n}`,
     ...over,
   };
-  return { ...s, d };
+  return { ...s, d, monitorCalls };
 }
 const claims = (sub = 'u1') => ({
   sub,
@@ -156,6 +161,37 @@ describe('POST /journeys', () => {
       LKO: expect.any(String),
     });
     expect(t.m.get(j.id)).toEqual(j);
+    expect(t.monitorCalls).toEqual([`start ${j.id}`]); // polling is scheduled by the poller
+  });
+
+  it('does not start the live poller for replay journeys', async () => {
+    const t = deps();
+    await route(
+      create({
+        ...GOOD,
+        mode: 'replay',
+        replay: { recordedDate: '2026-12-19', speed: 10 },
+        leg1: { ...GOOD.leg1, startDate: '2026-10-01' },
+        leg2: { ...GOOD.leg2, startDate: '2026-10-01' },
+      }),
+      t.d,
+    );
+    expect(t.monitorCalls).toEqual([]);
+  });
+
+  it('if monitoring cannot be started the journey is cancelled and the caller gets 502', async () => {
+    const t = deps({
+      monitor: {
+        start: async () => {
+          throw new Error('lambda down');
+        },
+        stop: async () => {},
+      },
+    });
+    const r = await route(create(GOOD), t.d);
+    expect(r.statusCode).toBe(502);
+    expect(body(r).code).toBe('MONITOR_FAILED');
+    expect([...t.m.values()].map((j) => j.status)).toEqual(['cancelled']);
   });
 
   it('works without a family contact, and in replay mode with an old leg date', async () => {
@@ -352,6 +388,7 @@ describe('list / get / delete', () => {
     const { t, a } = await setup();
     expect((await route(req('DELETE /journeys/{id}', 'u1', a.id), t.d)).statusCode).toBe(204);
     expect(t.m.get(a.id)!.status).toBe('cancelled');
+    expect(t.monitorCalls).toContain(`stop ${a.id}`);
     expect((await route(req('DELETE /journeys/{id}', 'u1', a.id), t.d)).statusCode).toBe(204);
   });
 

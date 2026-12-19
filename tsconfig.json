@@ -1,12 +1,29 @@
 {
   "files": [],
   "references": [
-    { "path": "packages/core" },
-    { "path": "packages/providers" },
-    { "path": "packages/notify" },
-    { "path": "services/hello" },
-    { "path": "services/recorder" },
-    { "path": "services/api" },
-    { "path": "services/journeys" }
+    {
+      "path": "packages/core"
+    },
+    {
+      "path": "packages/providers"
+    },
+    {
+      "path": "packages/notify"
+    },
+    {
+      "path": "services/hello"
+    },
+    {
+      "path": "services/recorder"
+    },
+    {
+      "path": "services/api"
+    },
+    {
+      "path": "services/journeys"
+    },
+    {
+      "path": "services/poller"
+    }
   ]
 }

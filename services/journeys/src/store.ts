@@ -16,7 +16,8 @@ import {
 } from '@fogmode/core';
 import type { Store } from './service.js';
 
-const TABLE_KEYS = ['PK', 'SK', 'GSI1PK', 'GSI1SK', 'ttl'] as const;
+// pollEveryMin/lastAlertAt are the poller's bookkeeping on the META item, not part of the Journey contract.
+const TABLE_KEYS = ['PK', 'SK', 'GSI1PK', 'GSI1SK', 'ttl', 'pollEveryMin', 'lastAlertAt'] as const;
 const strip = <T>(item: Record<string, unknown>): T => {
   const o = { ...item };
   for (const k of TABLE_KEYS) delete o[k];

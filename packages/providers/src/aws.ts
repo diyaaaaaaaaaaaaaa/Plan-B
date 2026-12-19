@@ -19,8 +19,20 @@ export interface AwsProviderOptions {
 
 export const DEFAULT_APP_LIMITS = { railradar: 20, irctcdev: 600 } as const;
 
+export interface AwsProviders {
+  /** Default routing with fallback (RailRadar first for live status). */
+  composite: TrainDataProvider;
+  /** The cached, quota-guarded individual providers, for callers with their own routing policy (the poller). */
+  railradar: TrainDataProvider;
+  irctcdev: TrainDataProvider;
+}
+
 /** The production provider stack: cached per provider, quota-guarded, composed with fallback. */
 export function createAwsProvider(o: AwsProviderOptions): TrainDataProvider {
+  return createAwsProviders(o).composite;
+}
+
+export function createAwsProviders(o: AwsProviderOptions): AwsProviders {
   const ssm = new SSMClient({});
   const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
   const memo = new Map<string, Promise<string>>();
@@ -46,15 +58,17 @@ export function createAwsProvider(o: AwsProviderOptions): TrainDataProvider {
     onWarn: (provider, used, limit) => log({ event: 'quota_warn', provider, used, limit }),
   });
   const cache = new DynamoCache(ddb, o.table);
-  return new CompositeProvider(
-    {
-      railradar: new CachedProvider(
-        new RailRadarProvider({ apiKey: key('railradar'), guard }),
-        cache,
-      ),
-      irctcdev: new CachedProvider(new IrctcDevProvider({ apiKey: key('irctcdev'), guard }), cache),
-    },
-    undefined,
-    log,
+  const railradar = new CachedProvider(
+    new RailRadarProvider({ apiKey: key('railradar'), guard }),
+    cache,
   );
+  const irctcdev = new CachedProvider(
+    new IrctcDevProvider({ apiKey: key('irctcdev'), guard }),
+    cache,
+  );
+  return {
+    composite: new CompositeProvider({ railradar, irctcdev }, undefined, log),
+    railradar,
+    irctcdev,
+  };
 }

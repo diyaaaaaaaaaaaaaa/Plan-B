@@ -28,8 +28,15 @@ export interface Store {
   ): Promise<{ history: RiskSnapshot[]; planB: PlanB | null; notifications: NotifyRecord[] }>;
 }
 
+/** Starts/stops polling a live journey. The poller Lambda owns the EventBridge schedule. */
+export interface Monitor {
+  start(journeyId: string): Promise<void>;
+  stop(journeyId: string): Promise<void>;
+}
+
 export interface Deps {
   store: Store;
+  monitor: Monitor;
   provider: TrainDataProvider;
   now(): number;
   newId(): string;
@@ -171,6 +178,20 @@ export async function createJourney(req: Req, d: Deps): Promise<Res> {
     updatedAt: nowIso,
   };
   await d.store.putJourney(journey);
+  // Replay journeys are driven by the replay clock (F1.7), not by the live poller.
+  if (mode === 'live') {
+    try {
+      await d.monitor.start(journey.id);
+    } catch {
+      // A journey nobody is watching is worse than no journey: undo it and say so.
+      await d.store.setStatus(journey.id, 'cancelled', nowIso);
+      return err(
+        502,
+        'Could not start monitoring this journey. Please try again.',
+        'MONITOR_FAILED',
+      );
+    }
+  }
   return json(201, { journey });
 }
 
@@ -218,8 +239,11 @@ export async function getJourney(req: Req, d: Deps): Promise<Res> {
 export async function deleteJourney(req: Req, d: Deps): Promise<Res> {
   const j = await owned(req, d);
   if ('statusCode' in j) return j;
-  if (j.status === 'active')
+  if (j.status === 'active') {
     await d.store.setStatus(j.id, 'cancelled', new Date(d.now()).toISOString());
+    // Best effort: if this fails the next poll sees the cancelled status and removes the schedule itself.
+    await d.monitor.stop(j.id).catch(() => undefined);
+  }
   return { statusCode: 204, body: '' };
 }
 

@@ -1,0 +1,458 @@
+import { readFileSync } from 'node:fs';
+import { IrctcDevProvider, RailRadarProvider } from '@fogmode/providers';
+import type {
+  AlertEvent,
+  HysteresisState,
+  Journey,
+  LiveStatus,
+  PlanB,
+  RiskSnapshot,
+  Schedule,
+  TrainDataProvider,
+} from '@fogmode/core';
+import { describe, expect, it } from 'vitest';
+import {
+  alertKindFor,
+  pollJourney,
+  recipientsFor,
+  shortTerminated,
+  startMonitoring,
+  type PollDeps,
+  type PollMeta,
+  type PollStore,
+  type StoredReading,
+} from './poll.js';
+
+const fx = (p: string, n: string) =>
+  JSON.parse(readFileSync(new URL(`../../../fixtures/${p}/${n}.json`, import.meta.url), 'utf8'))
+    .body;
+const fetchOf = (body: unknown) =>
+  (async () => new Response(JSON.stringify(body))) as unknown as typeof fetch;
+const s12006 = await new RailRadarProvider({
+  apiKey: 'k',
+  fetch: fetchOf(fx('railradar', 'train_12006')),
+}).getSchedule('12006');
+const s15128 = await new IrctcDevProvider({
+  apiKey: 'k',
+  fetch: fetchOf(fx('irctcdev', 'train_15128')),
+}).getSchedule('15128');
+const SCHEDULES: Record<string, Schedule> = { '12006': s12006, '15128': s15128 };
+
+const T = (hhmm: string) => Date.parse(`2026-12-19T${hhmm}:00+05:30`);
+const iso = (hhmm: string) => `2026-12-19T${hhmm}:00+05:30`;
+
+const JOURNEY: Journey = {
+  id: 'j1',
+  traveller: { userSub: 'u1', name: 'Prachi', email: 'p@example.com', phone: '+919876543210' },
+  familyContact: {
+    id: 'f1',
+    name: 'Papa',
+    phone: '+919811111111',
+    email: 'papa@example.com',
+    optIn: { whatsapp: 'verified', email: 'pending' },
+  },
+  leg1: { trainNo: '12006', from: 'CDG', to: 'NDLS', startDate: '2026-12-19' },
+  leg2: { trainNo: '15128', from: 'NDLS', to: 'LKO', startDate: '2026-12-19' },
+  interchange: 'NDLS',
+  stationNames: {},
+  minTransferMin: 30,
+  status: 'active',
+  mode: 'live',
+  createdAt: iso('05:00'),
+  updatedAt: iso('05:00'),
+};
+
+function live(
+  trainNo: string,
+  o: Partial<LiveStatus> & { source?: LiveStatus['source'] },
+): LiveStatus {
+  return {
+    source: 'irctcdev',
+    observedAt: iso('09:00'),
+    trainNo,
+    startDate: '2026-12-19',
+    runStatus: 'running',
+    delayMinutes: 0,
+    stops: [],
+    exceptions: [],
+    ...o,
+  };
+}
+
+function setup(opts: {
+  journey?: Journey;
+  meta?: PollMeta;
+  irctc?: Record<string, LiveStatus | Error>;
+  rr?: Record<string, LiveStatus | Error>;
+  planB?: PlanB | null;
+  hyst?: HysteresisState;
+  prior?: { at: number; delayMinutes: number }[];
+  now: string;
+}) {
+  const state = { journey: { ...(opts.journey ?? JOURNEY) }, meta: { ...(opts.meta ?? {}) } };
+  const saved: { snapshot: RiskSnapshot; reading: StoredReading }[] = [];
+  const readings: { at: number; delayMinutes: number }[] = [...(opts.prior ?? [])];
+  let hyst: HysteresisState | undefined = opts.hyst;
+  const published: AlertEvent[] = [];
+  const schedule: { id: string; rateMin: number; startMs?: number; endMs: number }[] = [];
+  const removed: string[] = [];
+  const calls = { irctc: [] as string[], rr: [] as string[] };
+  let nowMs = T(opts.now);
+  let id = 0;
+  const provider = (
+    m: Record<string, LiveStatus | Error> | undefined,
+    log: string[],
+    name: string,
+  ) =>
+    ({
+      name,
+      getLiveStatus: async (n: string) => {
+        log.push(n);
+        const r = m?.[n];
+        if (!r) throw new Error(`${name}: no data`);
+        if (r instanceof Error) throw r;
+        return r;
+      },
+    }) as unknown as TrainDataProvider;
+  const store: PollStore = {
+    getJourney: async (jid) =>
+      jid === state.journey.id ? { journey: state.journey, meta: state.meta } : undefined,
+    recentLeg1Delays: async (_id, n) => readings.slice(-n),
+    lastHysteresis: async () => hyst,
+    latestPlanB: async () => opts.planB ?? null,
+    profile: async () => ({ emailAlerts: true, whatsappAlerts: true }),
+    save: async (_id, r) => {
+      saved.push({ snapshot: r.snapshot, reading: r.reading });
+      if (r.reading.leg1.delayMinutes !== null)
+        readings.push({ at: Date.parse(r.reading.at), delayMinutes: r.reading.leg1.delayMinutes });
+      hyst = r.hysteresis;
+      state.meta = { ...state.meta, ...r.meta };
+      state.journey = {
+        ...state.journey,
+        currentState: r.snapshot.state,
+        currentStateAt: r.snapshot.at,
+      };
+    },
+    setStatus: async (_id, status) => void (state.journey = { ...state.journey, status }),
+  };
+  const deps: PollDeps = {
+    store,
+    schedules: {
+      name: 'sched',
+      getSchedule: async (n: string) => SCHEDULES[n]!,
+    } as unknown as TrainDataProvider,
+    irctc: provider(opts.irctc, calls.irctc, 'irctc'),
+    railradar: provider(opts.rr, calls.rr, 'rr'),
+    publish: async (e) => void published.push(e),
+    upsertSchedule: async (jid, o) => void schedule.push({ id: jid, ...o }),
+    removeSchedule: async (jid) => void removed.push(jid),
+    now: () => nowMs,
+    newId: () => `e${++id}`,
+    journeyUrl: (jid) => `https://app.test/journeys/${jid}`,
+    log: () => {},
+  };
+  return {
+    deps,
+    saved,
+    published,
+    schedule,
+    removed,
+    calls,
+    state,
+    at: (hhmm: string) => void (nowMs = T(hhmm)),
+    setLive: (irctc: Record<string, LiveStatus | Error>) => void (opts.irctc = irctc),
+  };
+}
+
+describe('pollJourney: normal path', () => {
+  it('SAFE morning: irctc.dev only, no alert, schedule set to the 15-minute cadence', async () => {
+    const t = setup({
+      now: '08:00',
+      irctc: {
+        '12006': live('12006', { delayMinutes: 0, lastReportedAt: iso('07:58') }),
+        '15128': live('15128', { runStatus: 'not-started', delayMinutes: null }),
+      },
+    });
+    const out = await pollJourney(t.deps, 'j1');
+    expect(out).toMatchObject({ kind: 'polled', state: 'SAFE', alert: null, pollEveryMin: 15 });
+    expect(t.calls.rr).toEqual([]);
+    expect(t.published).toEqual([]);
+    expect(t.saved).toHaveLength(1);
+    expect(t.saved[0]!.snapshot.leg1.source).toBe('irctcdev');
+    expect(t.schedule).toEqual([{ id: 'j1', rateMin: 15, endMs: T('14:35') }]);
+    expect(t.state.journey.currentState).toBe('SAFE');
+  });
+
+  it('SAFE -> AT_RISK needs two consecutive readings, then alerts both the traveller and the family contact', async () => {
+    const late = (rep: string) => ({
+      '12006': live('12006', { delayMinutes: 40, lastReportedAt: iso(rep) }),
+      '15128': live('15128', { runStatus: 'not-started', delayMinutes: null }),
+    });
+    const t = setup({
+      now: '09:00',
+      journey: { ...JOURNEY, currentState: 'SAFE' },
+      hyst: { state: 'SAFE' },
+      prior: [
+        { at: T('08:50'), delayMinutes: 40 },
+        { at: T('08:55'), delayMinutes: 40 },
+      ],
+      irctc: late('08:59'),
+    });
+    const first = await pollJourney(t.deps, 'j1');
+    expect(first).toMatchObject({ kind: 'polled', state: 'SAFE', alert: null }); // held pending confirmation
+    t.setLive(late('09:04'));
+    t.at('09:05');
+    const second = await pollJourney(t.deps, 'j1');
+    expect(second).toMatchObject({ kind: 'polled', state: 'AT_RISK', alert: 'STATE_CHANGE' });
+    const e = t.published[0]!;
+    expect(e).toMatchObject({
+      journeyId: 'j1',
+      previousState: 'SAFE',
+      state: 'AT_RISK',
+      mode: 'live',
+    });
+    expect(e.recipients.map((r) => r.role)).toEqual(['traveller', 'family']);
+    // family: WhatsApp verified, email still pending -> only WhatsApp on.
+    expect(e.recipients[1]!.channels).toEqual({ email: false, whatsapp: true });
+    expect(e.recipients[0]!.channels).toEqual({ email: true, whatsapp: true });
+    expect(e.journeyUrl).toBe('https://app.test/journeys/j1');
+    expect(t.state.meta.lastAlertAt).toBe(e.createdAt);
+  });
+
+  it('cancelled leg 2 escalates to CANCELLED immediately and alerts', async () => {
+    const t = setup({
+      now: '08:00',
+      journey: { ...JOURNEY, currentState: 'SAFE' },
+      irctc: {
+        '12006': live('12006', { delayMinutes: 0, lastReportedAt: iso('07:58') }),
+        '15128': live('15128', { runStatus: 'cancelled', delayMinutes: null }),
+      },
+    });
+    const out = await pollJourney(t.deps, 'j1');
+    expect(out).toMatchObject({ state: 'CANCELLED', alert: 'STATE_CHANGE' });
+  });
+
+  it('a first reading that is not SAFE alerts (nothing to compare with)', async () => {
+    const t = setup({
+      now: '09:30',
+      irctc: {
+        '12006': live('12006', { delayMinutes: 120, lastReportedAt: iso('09:29') }),
+        '15128': live('15128', { runStatus: 'not-started', delayMinutes: null }),
+      },
+    });
+    const out = await pollJourney(t.deps, 'j1');
+    expect(out).toMatchObject({ state: 'LIKELY_MISSED', alert: 'STATE_CHANGE' });
+    expect(t.published[0]!.previousState).toBeNull();
+  });
+});
+
+describe('pollJourney: RailRadar budget rules', () => {
+  const running = (rep: string) => live('12006', { delayMinutes: 5, lastReportedAt: iso(rep) });
+  const l2 = live('15128', { runStatus: 'not-started', delayMinutes: null });
+
+  it('falls back to RailRadar (critical) when irctc.dev fails', async () => {
+    const t = setup({
+      now: '08:00',
+      irctc: { '12006': new Error('500'), '15128': l2 },
+      rr: {
+        '12006': live('12006', {
+          source: 'railradar',
+          delayMinutes: 5,
+          lastReportedAt: iso('07:58'),
+        }),
+      },
+    });
+    await pollJourney(t.deps, 'j1');
+    expect(t.calls.rr).toEqual(['12006']);
+    expect(t.saved[0]!.reading.leg1.railradarReason).toBe('irctcdev-failed');
+  });
+
+  it('falls back to RailRadar when irctc.dev data is older than 30 minutes', async () => {
+    const t = setup({
+      now: '08:00',
+      irctc: { '12006': running('07:20'), '15128': l2 },
+      rr: {
+        '12006': live('12006', {
+          source: 'railradar',
+          delayMinutes: 6,
+          lastReportedAt: iso('07:59'),
+        }),
+      },
+    });
+    await pollJourney(t.deps, 'j1');
+    expect(t.saved[0]!.reading.leg1.railradarReason).toBe('irctcdev-stale');
+    expect(t.saved[0]!.snapshot.leg1.source).toBe('railradar');
+  });
+
+  it('does NOT use RailRadar for fresh irctc.dev data outside the critical window', async () => {
+    const t = setup({ now: '08:00', irctc: { '12006': running('07:58'), '15128': l2 } });
+    await pollJourney(t.deps, 'j1');
+    expect(t.calls.rr).toEqual([]);
+  });
+
+  it('uses RailRadar for leg 1 when AT_RISK and within 90 min of the interchange, even if irctc.dev is fresh', async () => {
+    const t = setup({
+      now: '09:00',
+      journey: { ...JOURNEY, currentState: 'AT_RISK' },
+      irctc: { '12006': running('08:58'), '15128': l2 },
+      rr: {
+        '12006': live('12006', {
+          source: 'railradar',
+          delayMinutes: 7,
+          lastReportedAt: iso('08:59'),
+        }),
+      },
+    });
+    await pollJourney(t.deps, 'j1');
+    expect(t.calls.rr).toEqual(['12006']); // leg 2 never uses the critical call
+    expect(t.saved[0]!.reading.leg1.railradarReason).toBe('critical-window');
+  });
+
+  it('not-started trains are never "stale"', async () => {
+    const t = setup({
+      now: '06:00',
+      irctc: {
+        '12006': live('12006', { runStatus: 'not-started', delayMinutes: null }),
+        '15128': l2,
+      },
+    });
+    await pollJourney(t.deps, 'j1');
+    expect(t.calls.rr).toEqual([]);
+  });
+
+  it('keeps irctc.dev data when the RailRadar call itself fails (quota or error)', async () => {
+    const t = setup({
+      now: '08:00',
+      irctc: { '12006': running('07:20'), '15128': l2 },
+      rr: { '12006': new Error('quota') },
+    });
+    const out = await pollJourney(t.deps, 'j1');
+    expect(out.kind).toBe('polled');
+    expect(t.saved[0]!.snapshot.leg1.source).toBe('irctcdev');
+    expect(t.saved[0]!.reading.leg1.railradarReason).toBeUndefined();
+  });
+
+  it('with no live data at all it still produces a (cautious) reading with the NO_LIVE_DATA reason', async () => {
+    const t = setup({ now: '08:00', irctc: {}, rr: {} });
+    const out = await pollJourney(t.deps, 'j1');
+    expect(out.kind).toBe('polled');
+    expect(t.saved[0]!.snapshot.reasons.map((r) => r.code)).toContain('LEG1_NO_LIVE_DATA');
+  });
+});
+
+describe('pollJourney: lifecycle', () => {
+  it('skips replay journeys (A3 drives them) and removes the schedule of unknown or inactive ones', async () => {
+    const r = setup({
+      now: '08:00',
+      journey: { ...JOURNEY, mode: 'replay', replay: { recordedDate: '2026-12-19', speed: 10 } },
+    });
+    expect(await pollJourney(r.deps, 'j1')).toEqual({ kind: 'skipped', reason: 'replay' });
+    expect(await pollJourney(r.deps, 'nope')).toEqual({ kind: 'skipped', reason: 'not-found' });
+    expect(r.removed).toEqual(['nope']);
+    const c = setup({ now: '08:00', journey: { ...JOURNEY, status: 'cancelled' } });
+    expect(await pollJourney(c.deps, 'j1')).toEqual({ kind: 'skipped', reason: 'inactive' });
+    expect(c.removed).toEqual(['j1']);
+  });
+
+  it('does nothing before the polling window (1 h before leg 1 leaves its origin)', async () => {
+    const t = setup({ now: '04:00' });
+    expect(await pollJourney(t.deps, 'j1')).toEqual({ kind: 'skipped', reason: 'before-window' });
+    expect(t.calls.irctc).toEqual([]);
+  });
+
+  it('completes the journey and deletes its schedule an hour after leg 2 departs', async () => {
+    const t = setup({ now: '12:36' });
+    expect(await pollJourney(t.deps, 'j1')).toEqual({ kind: 'completed' });
+    expect(t.state.journey.status).toBe('completed');
+    expect(t.removed).toEqual(['j1']);
+  });
+
+  it('startMonitoring creates the schedule from the window start, then takes a first reading', async () => {
+    const t = setup({ now: '04:00' });
+    const out = await startMonitoring(t.deps, 'j1');
+    expect(out).toEqual({ kind: 'skipped', reason: 'before-window' });
+    expect(t.schedule).toEqual([{ id: 'j1', rateMin: 30, startMs: T('05:15'), endMs: T('14:35') }]);
+  });
+
+  it('startMonitoring inside the window omits StartDate', async () => {
+    const t = setup({
+      now: '08:00',
+      irctc: {
+        '12006': live('12006', { lastReportedAt: iso('07:59') }),
+        '15128': live('15128', { runStatus: 'not-started', delayMinutes: null }),
+      },
+    });
+    await startMonitoring(t.deps, 'j1');
+    expect(t.schedule[0]).toMatchObject({ rateMin: 30, startMs: undefined });
+    expect(t.saved).toHaveLength(1);
+  });
+});
+
+describe('alertKindFor', () => {
+  const base = { lastAlertAt: null, now: T('10:00'), hasPlanB: false, previous: 'SAFE' as const };
+  it('alerts on change', () => {
+    expect(alertKindFor({ ...base, assessment: { state: 'AT_RISK' } })).toBe('STATE_CHANGE');
+  });
+  it('stays quiet when nothing changed', () => {
+    expect(alertKindFor({ ...base, assessment: { state: 'SAFE' } })).toBeNull();
+    expect(
+      alertKindFor({
+        ...base,
+        previous: 'AT_RISK',
+        assessment: { state: 'AT_RISK' },
+      }),
+    ).toBeNull();
+  });
+  it('first reading alerts only if not SAFE', () => {
+    expect(alertKindFor({ ...base, previous: null, assessment: { state: 'SAFE' } })).toBeNull();
+    expect(alertKindFor({ ...base, previous: null, assessment: { state: 'AT_RISK' } })).toBe(
+      'STATE_CHANGE',
+    );
+  });
+  it('hourly reminder only while LIKELY_MISSED, after an hour, with a Plan B', () => {
+    const lm = { state: 'LIKELY_MISSED' as const };
+    const args = { ...base, previous: 'LIKELY_MISSED' as const, assessment: lm, hasPlanB: true };
+    expect(alertKindFor({ ...args, lastAlertAt: T('09:30') })).toBeNull();
+    expect(alertKindFor({ ...args, lastAlertAt: T('09:00') })).toBe('LIKELY_MISSED_REMINDER');
+    expect(alertKindFor({ ...args, lastAlertAt: T('08:00') })).toBe('LIKELY_MISSED_REMINDER');
+    expect(alertKindFor({ ...args, lastAlertAt: T('08:00'), hasPlanB: false })).toBeNull();
+    expect(
+      alertKindFor({
+        ...args,
+        previous: 'AT_RISK',
+        assessment: { state: 'AT_RISK' },
+        lastAlertAt: T('08:00'),
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('recipientsFor / shortTerminated', () => {
+  it('respects the traveller preferences and requires the family contact to have opted in per channel', () => {
+    const r = recipientsFor(JOURNEY, { emailAlerts: false, whatsappAlerts: true });
+    expect(r[0]!.channels).toEqual({ email: false, whatsapp: true });
+    expect(r[1]!.channels).toEqual({ email: false, whatsapp: true });
+    const none = recipientsFor({ ...JOURNEY, familyContact: undefined }, undefined);
+    expect(none).toHaveLength(1);
+  });
+  it('no family channel is on without an address, even if "verified"', () => {
+    const j = {
+      ...JOURNEY,
+      familyContact: {
+        ...JOURNEY.familyContact!,
+        phone: undefined,
+        optIn: { whatsapp: 'verified' as const, email: 'verified' as const },
+      },
+    };
+    expect(recipientsFor(j, undefined)[1]!.channels).toEqual({ email: true, whatsapp: false });
+  });
+  it('detects a short-termination notice in exceptions', () => {
+    expect(
+      shortTerminated(live('1', { exceptions: [{ type: 'SHORT_TERMINATED', message: 'x' }] })),
+    ).toBe(true);
+    expect(shortTerminated(live('1', { exceptions: [{ type: 'DIVERTED', message: 'x' }] }))).toBe(
+      false,
+    );
+    expect(shortTerminated(null)).toBe(false);
+  });
+});

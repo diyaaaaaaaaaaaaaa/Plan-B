@@ -37,3 +37,22 @@ export function istInstant(date: string, hhmm: string): number {
 export function scheduleInstant(startDate: string, hhmm: string, runDay: number): number {
   return istInstant(addDays(startDate, runDay - 1), hhmm);
 }
+
+/** ISO 8601 with the +05:30 offset, e.g. 2026-12-19T10:15:00+05:30 (what the contracts use for display times). */
+export function istIso(ms: number): string {
+  return new Date(ms + IST_MS).toISOString().replace('Z', '+05:30');
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/**
+ * irctc.dev `lastUpdated` looks like "18 Dec 2026 00:05" with no timezone. ASSUMPTION: IST (Indian Railways data).
+ * If it were UTC we would read it 5.5 h too old, which only makes data look stale (safe direction).
+ */
+export function parseIrctcTimestamp(s: string): number | null {
+  const m = /^(\d{1,2}) ([A-Za-z]{3}) (\d{4}) (\d{1,2}):(\d{2})$/.exec(s.trim());
+  if (!m) return null;
+  const mon = MONTHS.indexOf(m[2]!.toLowerCase());
+  if (mon < 0) return null;
+  return Date.UTC(Number(m[3]), mon, Number(m[1]), Number(m[4]), Number(m[5])) - IST_MS;
+}
