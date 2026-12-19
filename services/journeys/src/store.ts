@@ -38,10 +38,13 @@ const strip = <T>(item: Record<string, unknown>): T => {
 
 const HISTORY_LIMIT = 50;
 
-export function dynamoStore(
-  table: string,
-  ddb = DynamoDBDocumentClient.from(new DynamoDBClient({})),
-): Store {
+/** Optional fields (e.g. no `lastReportedAt` before a train reports) are left out instead of rejected. */
+export const docClient = () =>
+  DynamoDBDocumentClient.from(new DynamoDBClient({}), {
+    marshallOptions: { removeUndefinedValues: true },
+  });
+
+export function dynamoStore(table: string, ddb = docClient()): Store {
   const newest = async (id: string, prefix: string, limit: number) =>
     (
       await ddb.send(

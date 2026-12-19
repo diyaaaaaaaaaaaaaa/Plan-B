@@ -32,10 +32,13 @@ const TTL_DAYS = 30;
 // Real clock, not the reading's time: a replay's virtual time is in the past and would expire at once.
 const ttlFromNow = () => Math.floor(Date.now() / 1000) + TTL_DAYS * 86400;
 
-export function dynamoPollStore(
-  table: string,
-  ddb = DynamoDBDocumentClient.from(new DynamoDBClient({})),
-): PollStore {
+/** Optional fields (e.g. no `lastReportedAt` before a train reports) are left out instead of rejected. */
+export const docClient = () =>
+  DynamoDBDocumentClient.from(new DynamoDBClient({}), {
+    marshallOptions: { removeUndefinedValues: true },
+  });
+
+export function dynamoPollStore(table: string, ddb = docClient()): PollStore {
   const newest = async (id: string, prefix: string, limit: number) =>
     (
       await ddb.send(
