@@ -9,7 +9,7 @@
 //
 // Alert transport (decided here, built by Track A in F1.4)
 // - The poller publishes one JSON `AlertEvent` per state change (and hourly while LIKELY_MISSED) to the SNS
-//   topic `AlertTopic`. Its ARN is a stack output `AlertTopicArn` and SSM parameter `${SsmPrefix}/alerts/topicArn`.
+//   topic `AlertTopic`. Its ARN is a stack output `AlertTopicArn` and SSM parameter `/fogmode/<stage>/alerts/topicArn`.
 //   Track B's notifier Lambdas subscribe, one per channel, and write `NotifyRecord` items.
 // - "I chose option 1/2/3" (web or WhatsApp reply) goes through `ChooseAlternativeCommand`: Track A's planb
 //   service exposes it; transport (Lambda invoke vs HTTP) is fixed in A7. Until then Track B may stub it.

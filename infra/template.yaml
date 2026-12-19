@@ -164,18 +164,8 @@ Resources:
 
   HelloFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Format: esm
-        Target: es2022
-        Sourcemap: true
-        OutExtension:
-          - .js=.mjs
-        EntryPoints:
-          - index.ts
     Properties:
-      CodeUri: ../services/hello/
+      CodeUri: ../.build/hello/
       Handler: index.handler
       Policies:
         - DynamoDBReadPolicy: { TableName: !Ref Table }
@@ -197,20 +187,8 @@ Resources:
 
   ApiFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Format: esm
-        Target: es2022
-        Sourcemap: true
-        OutExtension:
-          - .js=.mjs
-        Banner:
-          - js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);
-        EntryPoints:
-          - src/handler.ts
     Properties:
-      CodeUri: ../services/api/
+      CodeUri: ../.build/api/
       Handler: handler.handler
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Table }
@@ -230,7 +208,7 @@ Resources:
 
   JourneysFunction:
     Type: AWS::Serverless::Function
-    # Bundled by `npm run bundle` (workspace imports); no BuildMethod.
+    # Bundled by `npm run bundle`; no BuildMethod.
     Properties:
       CodeUri: ../.build/journeys/
       Handler: handler.handler
@@ -280,7 +258,7 @@ Resources:
   AlertTopicArnParam:
     Type: AWS::SSM::Parameter
     Properties:
-      # Per stage, not SsmPrefix: dev2 shares dev's keys but must not overwrite dev's topic ARN.
+      # Per stage (not SsmPrefix): dev and dev2 share SsmPrefix, and parameter names are account-unique.
       Name: !Sub /fogmode/${Stage}/alerts/topicArn
       Type: String
       Value: !Ref AlertTopic
@@ -313,7 +291,7 @@ Resources:
 
   PollerFunction:
     Type: AWS::Serverless::Function
-    # Bundled by `npm run bundle` (workspace imports); no BuildMethod.
+    # Bundled by `npm run bundle`; no BuildMethod.
     Properties:
       FunctionName: !Sub fogmode-${Stage}-poller
       CodeUri: ../.build/poller/
@@ -351,20 +329,8 @@ Resources:
 
   RecorderFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Format: esm
-        Target: es2022
-        Sourcemap: true
-        OutExtension:
-          - .js=.mjs
-        Banner:
-          - js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);
-        EntryPoints:
-          - src/handler.ts
     Properties:
-      CodeUri: ../services/recorder/
+      CodeUri: ../.build/recorder/
       Handler: handler.handler
       Timeout: 120
       EventInvokeConfig:
@@ -422,7 +388,6 @@ Resources:
   # --- Track B: messaging ---
   WhatsAppOptinFunction:
     Type: AWS::Serverless::Function
-    # Bundled by `npm run bundle` (workspace imports); no BuildMethod.
     Properties:
       CodeUri: ../.build/whatsapp-optin/
       Handler: handler.handler
@@ -457,7 +422,6 @@ Resources:
 
   TwilioInboundFunction:
     Type: AWS::Serverless::Function
-    # Bundled by `npm run bundle` (workspace imports); no BuildMethod.
     Properties:
       CodeUri: ../.build/twilio-inbound/
       Handler: handler.handler
@@ -596,9 +560,9 @@ Outputs:
     Value: !Ref Table
   BucketName:
     Value: !Ref Bucket
-  TwilioWebhookUrl:
-    Description: Paste into Twilio Console > Try out WhatsApp > Inbound > Auto-Reply > Custom
-    Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com/twilio/inbound
   AlertTopicArn:
     Description: Poller publishes AlertEvent JSON here; Track B notifier Lambdas subscribe.
     Value: !Ref AlertTopic
+  TwilioWebhookUrl:
+    Description: Paste into Twilio Console > Try out WhatsApp > Inbound > Auto-Reply > Custom
+    Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com/twilio/inbound

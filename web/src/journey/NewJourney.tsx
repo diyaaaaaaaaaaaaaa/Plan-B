@@ -1,0 +1,174 @@
+import { useState, type FormEvent } from 'react';
+import { REPLAY_SPEEDS } from '@fogmode/core';
+import { createJourney } from './api';
+import { buildRequest, DEMO, type FormValues } from './request';
+
+export function NewJourney() {
+  const [v, setV] = useState<FormValues>(DEMO);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const set = <K extends keyof FormValues>(k: K, val: FormValues[K]) =>
+    setV((c) => ({ ...c, [k]: val }));
+  const text = (k: keyof FormValues, props: Record<string, unknown> = {}) => ({
+    value: v[k] as string,
+    onChange: (e: { target: { value: string } }) => set(k, e.target.value as never),
+    ...props,
+  });
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const b = buildRequest(v);
+    if (!b.ok) return setError(b.error);
+    setBusy(true);
+    setError('');
+    try {
+      const r = await createJourney(b.req);
+      window.location.hash = `#/journeys/${r.journey.id}`;
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section>
+      <h2>New journey</h2>
+      <form onSubmit={submit}>
+        <fieldset>
+          <legend>Leg 1 (the train you take first)</legend>
+          <label>
+            Train number
+            <input inputMode="numeric" maxLength={5} {...text('leg1Train')} />
+          </label>
+          <div className="two">
+            <label>
+              From (code)
+              <input autoCapitalize="characters" {...text('leg1From')} />
+            </label>
+            <label>
+              To (code)
+              <input
+                autoCapitalize="characters"
+                {...text('leg1To', {
+                  onChange: (e: { target: { value: string } }) => {
+                    set('leg1To', e.target.value);
+                    set('leg2From', e.target.value);
+                  },
+                })}
+              />
+            </label>
+          </div>
+          {!v.replay && (
+            <label>
+              Date this train leaves its first station
+              <input
+                type="date"
+                {...text('leg1Date', {
+                  onChange: (e: { target: { value: string } }) => {
+                    set('leg1Date', e.target.value);
+                    if (!v.leg2Date) set('leg2Date', e.target.value);
+                  },
+                })}
+              />
+              <small>Not your boarding date. For an overnight train, the day it started.</small>
+            </label>
+          )}
+        </fieldset>
+
+        <fieldset>
+          <legend>Leg 2 (the connection)</legend>
+          <label>
+            Train number
+            <input inputMode="numeric" maxLength={5} {...text('leg2Train')} />
+          </label>
+          <div className="two">
+            <label>
+              From (code)
+              <input autoCapitalize="characters" {...text('leg2From')} />
+            </label>
+            <label>
+              To (code)
+              <input autoCapitalize="characters" {...text('leg2To')} />
+            </label>
+          </div>
+          {!v.replay && (
+            <label>
+              Date this train leaves its first station
+              <input type="date" {...text('leg2Date')} />
+            </label>
+          )}
+        </fieldset>
+
+        <fieldset>
+          <legend>Family contact (optional)</legend>
+          <small>
+            They get your alerts and Plan B after they agree to receive them. Nothing is sent before
+            that.
+          </small>
+          <label>
+            Name
+            <input {...text('famName', { placeholder: 'Papa' })} />
+          </label>
+          <label>
+            Mobile (WhatsApp)
+            <input
+              type="tel"
+              inputMode="tel"
+              {...text('famPhone', { placeholder: '98765 43210' })}
+            />
+          </label>
+          <label>
+            Email
+            <input type="email" inputMode="email" {...text('famEmail')} />
+          </label>
+        </fieldset>
+
+        <details>
+          <summary>More options</summary>
+          <label>
+            Minimum time to change trains (minutes)
+            <input inputMode="numeric" {...text('minTransfer', { placeholder: '30' })} />
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={v.replay}
+              onChange={(e) => set('replay', e.target.checked)}
+            />{' '}
+            Replay a recorded day instead of watching live
+          </label>
+          {v.replay && (
+            <>
+              <label>
+                Recorded day
+                <input type="date" {...text('recordedDate')} />
+              </label>
+              <label>
+                Starting speed
+                <select
+                  value={v.speed}
+                  onChange={(e) => set('speed', Number(e.target.value) as FormValues['speed'])}
+                >
+                  {REPLAY_SPEEDS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}×
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
+        </details>
+
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        <button disabled={busy} type="submit">
+          {busy ? 'Creating…' : v.replay ? 'Create replay journey' : 'Start watching'}
+        </button>
+      </form>
+    </section>
+  );
+}

@@ -1,24 +1,31 @@
-// Bundles Lambdas that import workspace packages (@fogmode/*) into .build/<name>/handler.mjs.
-// SAM's own esbuild step copies a function folder to a temp dir, where workspace packages cannot be resolved,
-// so these functions are bundled here and SAM just zips the output (no BuildMethod). Run before `sam build`.
+// Bundles EVERY Lambda into .build/<name>/<entry>.mjs, one build approach for all services and both stacks.
+// Why not SAM's own esbuild step: it copies a function folder to a temp dir, where workspace packages (@fogmode/*)
+// cannot be resolved; and `build_in_source` needs `tsc -b` first plus a global esbuild. Here workspace packages are
+// aliased to their sources (no dist/ needed) and SAM just zips the output (the template has no BuildMethod).
+// Run before `sam build`:  npm run bundle
 import { build } from 'esbuild';
 import { rmSync } from 'node:fs';
 
+// name = folder under services/ and under .build/; entry = source file; the template's Handler is `<basename>.handler`.
 const FUNCTIONS = [
-  'journeys',
-  'poller',
-  'whatsapp-optin',
-  'twilio-inbound',
-  'notify-email',
-  'notify-whatsapp',
-  'email-optout',
+  { name: 'hello', entry: 'services/hello/index.ts' },
+  { name: 'api', entry: 'services/api/src/handler.ts' },
+  { name: 'journeys', entry: 'services/journeys/src/handler.ts' },
+  { name: 'poller', entry: 'services/poller/src/handler.ts' },
+  { name: 'recorder', entry: 'services/recorder/src/handler.ts' },
+  { name: 'whatsapp-optin', entry: 'services/whatsapp-optin/src/handler.ts' },
+  { name: 'twilio-inbound', entry: 'services/twilio-inbound/src/handler.ts' },
+  { name: 'notify-email', entry: 'services/notify-email/src/handler.ts' },
+  { name: 'notify-whatsapp', entry: 'services/notify-whatsapp/src/handler.ts' },
+  { name: 'email-optout', entry: 'services/email-optout/src/handler.ts' },
 ];
 
-for (const name of FUNCTIONS) {
+for (const { name, entry } of FUNCTIONS) {
   rmSync(`.build/${name}`, { recursive: true, force: true });
+  const base = entry.split('/').at(-1).replace(/\.ts$/, '');
   await build({
-    entryPoints: [`services/${name}/src/handler.ts`],
-    outfile: `.build/${name}/handler.mjs`,
+    entryPoints: [entry],
+    outfile: `.build/${name}/${base}.mjs`,
     bundle: true,
     platform: 'node',
     format: 'esm',
@@ -32,6 +39,7 @@ for (const name of FUNCTIONS) {
     banner: {
       js: "import { createRequire } from 'module'; const require = createRequire(import.meta.url);",
     },
-    logLevel: 'info',
+    logLevel: 'warning',
   });
+  console.log(`bundled ${name}`);
 }

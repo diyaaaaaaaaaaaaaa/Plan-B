@@ -70,12 +70,12 @@ See [CREDITS.md](CREDITS.md).
 ## Deploy (dev)
 
 ```
-# from repo root, esbuild must be on PATH
-export PATH="$PWD/node_modules/.bin:$PATH"   # PowerShell: $env:PATH = "$PWD\node_modules\.bin;$env:PATH"
-npm run bundle                               # bundles functions that import @fogmode/* into .build/
+# from the repo root
+npm install
+npm run bundle    # bundles EVERY Lambda into .build/ (workspace packages included); no tsc -b, no global esbuild
 cd infra
 sam build --config-env dev
-sam deploy --config-env dev --parameter-overrides Stage=dev CreateBudget=true BudgetEmail=<your-email> SesSenderEmail=<ses-verified-sender> WhatsAppContentSid=<HX... template SID>
+sam deploy --config-env dev --parameter-overrides Stage=dev CreateBudget=true BudgetEmail=<your-email> SesSenderEmail=<ses-verified-sender>
 ```
 
 ## Teammate setup (dev2 stack)
@@ -92,13 +92,12 @@ The teammate deploys their own stack, `fogmode-dev2`, into the same AWS account.
 7. Deploy your stack:
 
 ```
-export PATH="$PWD/node_modules/.bin:$PATH"
-npm run bundle   # bundles functions that import @fogmode/* into .build/
+npm run bundle    # same single build step as dev
 cd infra
 sam build --config-env dev2
-sam deploy --config-env dev2 --parameter-overrides Stage=dev2 SsmPrefix=/fogmode/dev CreateBudget=false RecorderEnabled=false SesSenderEmail=<ses-verified-sender> WhatsAppContentSid=<HX... template SID>
+sam deploy --config-env dev2
 ```
 
-`SesSenderEmail` has no default and is kept out of the repo, so it goes on the command line. Command-line overrides replace every override in `samconfig.toml`, so repeat them all (leaving out `RecorderEnabled=false` would turn the recorder on).
+Do not pass `--parameter-overrides` on the command line for dev2: it replaces every override in `samconfig.toml`, which would turn the recorder back on.
 
 After the first dev2 deploy, copy the `TwilioWebhookUrl` stack output into Twilio Console > Try out WhatsApp > Inbound > Auto-Reply > Custom (method POST). Only one stack can receive WhatsApp replies at a time.

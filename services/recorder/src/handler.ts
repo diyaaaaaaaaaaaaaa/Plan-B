@@ -12,7 +12,10 @@ import { runTick, type CallResult, type Deps } from './tick.js';
 
 const TABLE = process.env.TABLE_NAME!;
 const BUCKET = process.env.BUCKET_NAME!;
-const SSM_PREFIX = process.env.SSM_PREFIX!;
+const SSM_PREFIX = (process.env.SSM_PREFIX ?? `/fogmode/${process.env.STAGE ?? 'dev'}`).replace(
+  /\/+$/,
+  '',
+);
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const s3 = new S3Client({});
 const ssm = new SSMClient({});

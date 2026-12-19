@@ -20,6 +20,7 @@ stack_name = "fogmode-dev2"
 
 [dev2.build.parameters]
 template_file = "template.yaml"
+# Every function is pre-bundled by `npm run bundle` into .build/ (see scripts/bundle.mjs), so SAM does not build.
 
 [dev2.deploy.parameters]
 profile = "fogmode"
