@@ -4,7 +4,15 @@
 import { build } from 'esbuild';
 import { rmSync } from 'node:fs';
 
-const FUNCTIONS = ['journeys', 'poller', 'whatsapp-optin', 'twilio-inbound'];
+const FUNCTIONS = [
+  'journeys',
+  'poller',
+  'whatsapp-optin',
+  'twilio-inbound',
+  'notify-email',
+  'notify-whatsapp',
+  'email-optout',
+];
 
 for (const name of FUNCTIONS) {
   rmSync(`.build/${name}`, { recursive: true, force: true });

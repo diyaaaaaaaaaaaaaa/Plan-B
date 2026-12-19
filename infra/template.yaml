@@ -47,6 +47,16 @@ Parameters:
     Default: join twilio-trial
     Description: Phrase a user sends to the sender to join the trial
 
+  WhatsAppMode:
+    Type: String
+    AllowedValues: [template, freeform]
+    Default: template
+    Description: template works on the free Twilio trial; freeform needs a sandbox/sender that allows free-form text (24 h window)
+  WhatsAppContentSid:
+    Type: String
+    Default: ''
+    Description: Twilio Content template SID (HX...) used in template mode; empty means WhatsApp alerts fall back to email
+
 Conditions:
   MakeBudget: !Equals [!Ref CreateBudget, 'true']
   RecorderOn: !Equals [!Ref RecorderEnabled, 'true']
@@ -475,6 +485,102 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub /aws/lambda/${TwilioInboundFunction}
+      RetentionInDays: 14
+
+  # SNS AlertTopic fan-out: one Lambda per channel (brief §7).
+  NotifyEmailFunction:
+    Type: AWS::Serverless::Function
+    # Bundled by `npm run bundle` (workspace imports); no BuildMethod.
+    Properties:
+      CodeUri: ../.build/notify-email/
+      Handler: handler.handler
+      Timeout: 60
+      Environment:
+        Variables:
+          SES_FROM: !Ref SesSenderEmail
+          API_URL: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com
+          WHATSAPP_MODE: !Ref WhatsAppMode
+          TWILIO_SENDER: !Ref TwilioSender
+          WA_JOIN_PHRASE: !Ref WhatsAppJoinPhrase
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - Statement:
+            - Effect: Allow
+              Action: ses:SendEmail
+              Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*
+              Condition:
+                StringEquals: { 'ses:FromAddress': !Ref SesSenderEmail }
+      Events:
+        Alert:
+          Type: SNS
+          Properties: { Topic: !Ref AlertTopic }
+
+  NotifyEmailLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${NotifyEmailFunction}
+      RetentionInDays: 14
+
+  NotifyWhatsAppFunction:
+    Type: AWS::Serverless::Function
+    # Bundled by `npm run bundle` (workspace imports); no BuildMethod.
+    Properties:
+      CodeUri: ../.build/notify-whatsapp/
+      Handler: handler.handler
+      Timeout: 120 # waits for Twilio's 1 message / 3 s slots
+      Environment:
+        Variables:
+          SES_FROM: !Ref SesSenderEmail
+          API_URL: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com
+          WHATSAPP_MODE: !Ref WhatsAppMode
+          TWILIO_SENDER: !Ref TwilioSender
+          WA_JOIN_PHRASE: !Ref WhatsAppJoinPhrase
+          WHATSAPP_CONTENT_SID: !Ref WhatsAppContentSid
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - Statement:
+            - Effect: Allow
+              Action: ses:SendEmail
+              Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*
+              Condition:
+                StringEquals: { 'ses:FromAddress': !Ref SesSenderEmail }
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/twilio/*
+      Events:
+        Alert:
+          Type: SNS
+          Properties: { Topic: !Ref AlertTopic }
+
+  NotifyWhatsAppLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${NotifyWhatsAppFunction}
+      RetentionInDays: 14
+
+  EmailOptOutFunction:
+    Type: AWS::Serverless::Function
+    # Bundled by `npm run bundle` (workspace imports); no BuildMethod.
+    Properties:
+      CodeUri: ../.build/email-optout/
+      Handler: handler.handler
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+      Events:
+        OptOut:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /email/optout
+            Method: GET
+            Auth:
+              Authorizer: NONE # one-click link from an email; the random token is the credential
+
+  EmailOptOutLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${EmailOptOutFunction}
       RetentionInDays: 14
 
 Outputs:

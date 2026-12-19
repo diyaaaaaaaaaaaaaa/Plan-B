@@ -10,6 +10,9 @@
     { "path": "services/journeys" },
     { "path": "services/poller" },
     { "path": "services/whatsapp-optin" },
-    { "path": "services/twilio-inbound" }
+    { "path": "services/twilio-inbound" },
+    { "path": "services/notify-email" },
+    { "path": "services/notify-whatsapp" },
+    { "path": "services/email-optout" }
   ]
 }

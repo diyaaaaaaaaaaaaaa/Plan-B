@@ -75,7 +75,7 @@ export PATH="$PWD/node_modules/.bin:$PATH"   # PowerShell: $env:PATH = "$PWD\nod
 npm run bundle                               # bundles functions that import @fogmode/* into .build/
 cd infra
 sam build --config-env dev
-sam deploy --config-env dev --parameter-overrides Stage=dev CreateBudget=true BudgetEmail=<your-email> SesSenderEmail=<ses-verified-sender>
+sam deploy --config-env dev --parameter-overrides Stage=dev CreateBudget=true BudgetEmail=<your-email> SesSenderEmail=<ses-verified-sender> WhatsAppContentSid=<HX... template SID>
 ```
 
 ## Teammate setup (dev2 stack)
@@ -96,7 +96,7 @@ export PATH="$PWD/node_modules/.bin:$PATH"
 npm run bundle   # bundles functions that import @fogmode/* into .build/
 cd infra
 sam build --config-env dev2
-sam deploy --config-env dev2 --parameter-overrides Stage=dev2 SsmPrefix=/fogmode/dev CreateBudget=false RecorderEnabled=false SesSenderEmail=<ses-verified-sender>
+sam deploy --config-env dev2 --parameter-overrides Stage=dev2 SsmPrefix=/fogmode/dev CreateBudget=false RecorderEnabled=false SesSenderEmail=<ses-verified-sender> WhatsAppContentSid=<HX... template SID>
 ```
 
 `SesSenderEmail` has no default and is kept out of the repo, so it goes on the command line. Command-line overrides replace every override in `samconfig.toml`, so repeat them all (leaving out `RecorderEnabled=false` would turn the recorder on).
