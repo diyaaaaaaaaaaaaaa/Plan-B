@@ -28,8 +28,14 @@ export interface RrLiveRouteStop {
   isHalt: boolean;
   status: string; // seen: 'departed'
   coachPosition?: string;
-  scheduledDeparture?: string; // ISO +05:30
-  scheduledArrival?: string;
+  scheduledArrival?: string; // ISO +05:30
+  scheduledDeparture?: string;
+  actualArrival?: string;
+  actualDeparture?: string;
+  delayArrival?: number;
+  delayDeparture?: number;
+  provenance?: string; // seen: 'observed'
+  arrivalDay?: number;
   departureDay?: number;
   platform?: string;
   distance: number;
@@ -85,6 +91,7 @@ export interface RrScheduleStop {
   platform?: string;
   speedToNextStationKmph?: number;
   arrival?: string; // HH:mm
+  arrivalDay?: number;
   departure?: string;
   departureDay?: number;
   distance: number;

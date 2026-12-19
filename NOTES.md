@@ -11,3 +11,5 @@
 - irctc.dev availability needs a class valid for the train (12420 has CC, not 3A → 400 "Invalid Journey Class for this Route"); date is DD-MM-YYYY.
 - RailRadar live has per-station platform and `lastUpdatedAt` (+05:30), `exceptions[]`, `delayMinutes`; `status` is `completed|cancelled|…`. 12006 is KLK→NDLS (starts at Kalka; "date" = Kalka departure day), CDG 06:53 → NDLS 10:15; 15128 NDLS 11:35 (gap 80 min). Not covered by either API: seat availability via RailRadar not probed (irctc.dev covers it).
 - Recorder Lambda crashed at init: "Dynamic require of node:https is not supported" (AWS SDK v3 CJS deps bundled into ESM). Fix: esbuild Banner defines `require` via createRequire in the SAM BuildProperties.
+- F0.4: app-side quota counters use `QUOTA#<provider>#<IST date>` / SK `APP`; the recorder's RailRadar cap uses the same PK with SK `COUNT`, so recorder and app budgets are separate. Default app budgets are set by the caller (not hard-coded).
+- F0.4: irctc.dev live status can't be matched by station code (names only) and its `lastUpdated` has no timezone, so its `observedAt` is fetch time and it is only a fallback for live status.
