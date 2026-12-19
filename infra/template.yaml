@@ -5,21 +5,29 @@ Description: Fog Mode - F0.2 skeleton (table, bucket, hello API, budget alert)
 Parameters:
   Stage:
     Type: String
-    AllowedValues: [dev, prod]
+    AllowedValues: [dev, dev2, prod]
     Default: dev
+    Description: dev2 is the teammate's stack in the same account (separate table, bucket, functions)
+  SsmPrefix:
+    Type: String
+    Default: /fogmode/dev
+    AllowedPattern: '^/[A-Za-z0-9_./-]*[A-Za-z0-9_-]$'
+    Description: SSM path holding provider keys (<prefix>/<provider>/apiKey); dev2 reuses /fogmode/dev
+  RecorderEnabled:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+    Description: Run the 5-minute recorder schedule. Keep one stack on, others off, to share the RailRadar monthly quota
   BudgetEmail:
     Type: String
-    Description: Email that receives the AWS Budgets alert
+    Default: ''
+    Description: Email that receives the AWS Budgets alert (needed only when CreateBudget=true)
   CreateBudget:
     Type: String
     AllowedValues: ['true', 'false']
     Default: 'true'
     Description: The budget is account-wide; create it in one stack only (dev)
 
-  SsmPrefix:
-    Type: String
-    Default: /fogmode/dev
-    Description: SSM Parameter Store prefix holding <prefix>/<provider>/apiKey and other secrets
   SesSenderEmail:
     Type: String
     Description: SES-verified sender used by Cognito for OTP emails (ap-south-1)
@@ -28,8 +36,21 @@ Parameters:
     Default: http://localhost:5173
     Description: Web origins allowed by the API (add the Amplify URL later)
 
+  # --- Track B parameters ---
+  TwilioSender:
+    Type: String
+    Default: '+17372508034'
+    AllowedPattern: '^\+[1-9][0-9]{7,14}$'
+    Description: WhatsApp sender from the Twilio Console "Try out WhatsApp" flow
+  WhatsAppJoinPhrase:
+    Type: String
+    Default: join twilio-trial
+    Description: Phrase a user sends to the sender to join the trial
+
 Conditions:
   MakeBudget: !Equals [!Ref CreateBudget, 'true']
+  RecorderOn: !Equals [!Ref RecorderEnabled, 'true']
+  IsDev: !Equals [!Ref Stage, dev]
 
 Globals:
   Function:
@@ -133,18 +154,8 @@ Resources:
 
   HelloFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Format: esm
-        Target: es2022
-        Sourcemap: true
-        OutExtension:
-          - .js=.mjs
-        EntryPoints:
-          - index.ts
     Properties:
-      CodeUri: ../services/hello/
+      CodeUri: ../.build/hello/
       Handler: index.handler
       Policies:
         - DynamoDBReadPolicy: { TableName: !Ref Table }
@@ -166,20 +177,8 @@ Resources:
 
   ApiFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Format: esm
-        Target: es2022
-        Sourcemap: true
-        OutExtension:
-          - .js=.mjs
-        Banner:
-          - js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);
-        EntryPoints:
-          - src/handler.ts
     Properties:
-      CodeUri: ../services/api/
+      CodeUri: ../.build/api/
       Handler: handler.handler
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Table }
@@ -199,7 +198,7 @@ Resources:
 
   JourneysFunction:
     Type: AWS::Serverless::Function
-    # Bundled by `npm run bundle` (workspace imports); no BuildMethod.
+    # Bundled by `npm run bundle`; no BuildMethod.
     Properties:
       CodeUri: ../.build/journeys/
       Handler: handler.handler
@@ -249,7 +248,8 @@ Resources:
   AlertTopicArnParam:
     Type: AWS::SSM::Parameter
     Properties:
-      Name: !Sub ${SsmPrefix}/alerts/topicArn
+      # Per stage (not SsmPrefix): dev and dev2 share SsmPrefix, and parameter names are account-unique.
+      Name: !Sub /fogmode/${Stage}/alerts/topicArn
       Type: String
       Value: !Ref AlertTopic
 
@@ -281,7 +281,7 @@ Resources:
 
   PollerFunction:
     Type: AWS::Serverless::Function
-    # Bundled by `npm run bundle` (workspace imports); no BuildMethod.
+    # Bundled by `npm run bundle`; no BuildMethod.
     Properties:
       FunctionName: !Sub fogmode-${Stage}-poller
       CodeUri: ../.build/poller/
@@ -319,20 +319,8 @@ Resources:
 
   RecorderFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Format: esm
-        Target: es2022
-        Sourcemap: true
-        OutExtension:
-          - .js=.mjs
-        Banner:
-          - js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);
-        EntryPoints:
-          - src/handler.ts
     Properties:
-      CodeUri: ../services/recorder/
+      CodeUri: ../.build/recorder/
       Handler: handler.handler
       Timeout: 120
       EventInvokeConfig:
@@ -348,8 +336,11 @@ Resources:
         Tick:
           Type: ScheduleV2
           Properties:
+            # Schedule names are account-wide; dev keeps SAM's default name so its schedule isn't replaced.
+            Name: !If [IsDev, RecorderFunctionTick, !Sub 'fogmode-${Stage}-recorder-tick']
             ScheduleExpression: cron(0/5 * * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
+            State: !If [RecorderOn, ENABLED, DISABLED]
             RetryPolicy:
               MaximumRetryAttempts: 0
 
@@ -384,6 +375,72 @@ Resources:
           Subscribers:
             - { SubscriptionType: EMAIL, Address: !Ref BudgetEmail }
 
+  # --- Track B: messaging ---
+  WhatsAppOptinFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../.build/whatsapp-optin/
+      Handler: handler.handler
+      Environment:
+        Variables:
+          TWILIO_SENDER: !Ref TwilioSender
+          WA_JOIN_PHRASE: !Ref WhatsAppJoinPhrase
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+      Events:
+        GetWhatsApp:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /whatsapp, Method: GET }
+        OptIn:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /whatsapp/optin, Method: POST }
+        OptOut:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /whatsapp/optout, Method: POST }
+        PutFamily:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /family, Method: PUT }
+        DeleteFamily:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /family, Method: DELETE }
+
+  WhatsAppOptinLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${WhatsAppOptinFunction}
+      RetentionInDays: 14
+
+  TwilioInboundFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../.build/twilio-inbound/
+      Handler: handler.handler
+      Timeout: 15
+      Environment:
+        Variables:
+          TWILIO_SENDER: !Ref TwilioSender
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/twilio/*
+      Events:
+        Inbound:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /twilio/inbound
+            Method: POST
+            Auth:
+              Authorizer: NONE # Twilio can't send a JWT; X-Twilio-Signature is checked in the handler
+
+  TwilioInboundLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${TwilioInboundFunction}
+      RetentionInDays: 14
+
 Outputs:
   UserPoolId:
     Value: !Ref UserPool
@@ -400,3 +457,6 @@ Outputs:
   AlertTopicArn:
     Description: Poller publishes AlertEvent JSON here; Track B notifier Lambdas subscribe.
     Value: !Ref AlertTopic
+  TwilioWebhookUrl:
+    Description: Paste into Twilio Console > Try out WhatsApp > Inbound > Auto-Reply > Custom
+    Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com/twilio/inbound

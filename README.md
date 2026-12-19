@@ -70,10 +70,34 @@ See [CREDITS.md](CREDITS.md).
 ## Deploy (dev)
 
 ```
-# from repo root, esbuild must be on PATH
-export PATH="$PWD/node_modules/.bin:$PATH"   # PowerShell: $env:PATH = "$PWD\node_modules\.bin;$env:PATH"
-npm run bundle                               # bundles functions that import @fogmode/* into .build/
+# from the repo root
+npm install
+npm run bundle    # bundles EVERY Lambda into .build/ (workspace packages included); no tsc -b, no global esbuild
 cd infra
 sam build --config-env dev
 sam deploy --config-env dev --parameter-overrides Stage=dev CreateBudget=true BudgetEmail=<your-email> SesSenderEmail=<ses-verified-sender>
 ```
+
+## Teammate setup (dev2 stack)
+
+The teammate deploys their own stack, `fogmode-dev2`, into the same AWS account. It gets its own table, bucket and functions, reads the existing `/fogmode/dev/*` SSM keys (`SsmPrefix`), creates no second budget, and keeps the recorder schedule off so the RailRadar monthly quota (500) is not spent twice.
+
+1. Get the access-key `.csv` for IAM user `fogmode-dev-teammate` privately from the account owner.
+2. Install Node 24+, AWS CLI v2 and SAM CLI. Check with `node -v`, `aws --version`, `sam --version`.
+3. `aws configure --profile fogmode` → paste the key ID and secret, region `ap-south-1`, output `json`. Check with `aws sts get-caller-identity --profile fogmode`.
+4. Clone the repo, then from its root run `npm install` and `npm test` (all tests should pass).
+5. Check the shared keys are readable without printing them:
+   `aws ssm get-parameters-by-path --path /fogmode/dev --recursive --profile fogmode --region ap-south-1 --query "Parameters[].Name"`
+6. Verify your own email in SES (Console > SES > Identities, region ap-south-1) and your phone in Twilio (Verified Caller IDs). Join the WhatsApp sandbox by sending the join code to the sandbox number shown in the Twilio console.
+7. Deploy your stack:
+
+```
+npm run bundle    # same single build step as dev
+cd infra
+sam build --config-env dev2
+sam deploy --config-env dev2
+```
+
+Do not pass `--parameter-overrides` on the command line for dev2: it replaces every override in `samconfig.toml`, which would turn the recorder back on.
+
+After the first dev2 deploy, copy the `TwilioWebhookUrl` stack output into Twilio Console > Try out WhatsApp > Inbound > Auto-Reply > Custom (method POST). Only one stack can receive WhatsApp replies at a time.

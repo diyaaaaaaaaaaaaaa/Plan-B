@@ -22,3 +22,40 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 export const getProfile = () => call<Profile>('GET', '/profile');
 export const saveProfile = (p: Pick<Profile, 'emailAlerts' | 'whatsappAlerts'>) =>
   call<Profile>('PUT', '/profile', p);
+
+export interface Channel {
+  consentAt?: string;
+  verified: boolean;
+  optedIn: boolean;
+  lastInboundAt?: string;
+  window: { open: boolean; closesAt?: string };
+}
+export interface Family {
+  name: string;
+  phone?: string;
+  email?: string;
+  whatsapp: Channel;
+}
+export interface WhatsAppState {
+  sender: string;
+  joinPhrase: string;
+  joinLink: string;
+  self: Channel & { phone: string };
+  family: Family | null;
+}
+export interface OptinCode {
+  code: string;
+  expiresAt: string;
+  phone: string;
+  joinLink: string;
+  startLink: string;
+}
+export type Who = 'self' | 'family';
+
+export const getWhatsApp = () => call<WhatsAppState>('GET', '/whatsapp');
+export const requestOptin = (who: Who) =>
+  call<OptinCode>('POST', '/whatsapp/optin', { who, consent: true });
+export const optOut = (who: Who) => call<{ ok: true }>('POST', '/whatsapp/optout', { who });
+export const saveFamily = (f: { name: string; phone: string; email: string }) =>
+  call<Family>('PUT', '/family', f);
+export const deleteFamily = () => call<{ ok: true }>('DELETE', '/family');

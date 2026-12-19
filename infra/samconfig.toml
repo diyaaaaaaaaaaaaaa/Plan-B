@@ -12,8 +12,25 @@ region = "ap-south-1"
 capabilities = "CAPABILITY_IAM"
 resolve_s3 = true
 confirm_changeset = true
-parameter_overrides = "Stage=dev CreateBudget=true"
+parameter_overrides = "Stage=dev SsmPrefix=/fogmode/dev CreateBudget=true RecorderEnabled=true"
 # BudgetEmail is passed on the command line so no personal email is committed.
+
+[dev2.global.parameters]
+stack_name = "fogmode-dev2"
+
+[dev2.build.parameters]
+template_file = "template.yaml"
+# Every function is pre-bundled by `npm run bundle` into .build/ (see scripts/bundle.mjs), so SAM does not build.
+
+[dev2.deploy.parameters]
+profile = "fogmode"
+region = "ap-south-1"
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+confirm_changeset = true
+# Teammate stack: same account, reuses dev keys, no second budget, recorder off
+# so the RailRadar monthly quota is not spent twice.
+parameter_overrides = "Stage=dev2 SsmPrefix=/fogmode/dev CreateBudget=false RecorderEnabled=false"
 
 [prod.global.parameters]
 stack_name = "fogmode-prod"
@@ -27,4 +44,4 @@ region = "ap-south-1"
 capabilities = "CAPABILITY_IAM"
 resolve_s3 = true
 confirm_changeset = true
-parameter_overrides = "Stage=prod CreateBudget=false"
+parameter_overrides = "Stage=prod SsmPrefix=/fogmode/prod CreateBudget=false"
