@@ -4,6 +4,7 @@
     { "path": "packages/core" },
     { "path": "packages/providers" },
     { "path": "packages/notify" },
-    { "path": "services/hello" }
+    { "path": "services/hello" },
+    { "path": "services/recorder" }
   ]
 }
