@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+coverage/
+.aws-sam/
+.env*
+!.env.example
+*.local
+samconfig.local.toml
+*.pem
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+*.log
+*.tsbuildinfo
