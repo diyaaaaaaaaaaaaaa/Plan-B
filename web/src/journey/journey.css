@@ -480,3 +480,28 @@ select:focus-visible {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* A cancelled or short-terminated leg: striped and faded, never shown as running. */
+.tl-stopped {
+  background: repeating-linear-gradient(45deg, var(--cancel-bg) 0 6px, #fff 6px 12px) !important;
+  outline: 2px dashed var(--cancel);
+}
+.stopped {
+  color: var(--cancel);
+}
+.leg-main {
+  font-size: 1.15rem;
+  margin: 0.2rem 0 0.5rem;
+}
+.leg-main strong {
+  font-size: 1.4rem;
+}
+.leg-facts {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  color: #34414d;
+}
+.leg-facts li {
+  margin: 0.3rem 0;
+}

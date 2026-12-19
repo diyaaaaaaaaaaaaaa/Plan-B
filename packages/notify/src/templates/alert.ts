@@ -55,7 +55,29 @@ function day(iso: string): string {
   });
 }
 
-const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+const delayNow = (n: number) => {
+  const r = Math.round(n);
+  return r === 0 ? 'on time now' : r > 0 ? `${r} min late now` : `${-r} min early now`;
+};
+/** The risk engine's trend term: what the projection adds on top of the current delay. */
+const trendPart = (leg: LegSnapshot) => {
+  const t = Math.round(
+    (Date.parse(leg.projected) - Date.parse(leg.scheduled)) / 60000 - leg.delayMin,
+  );
+  return t >= 1
+    ? `, +${t} min if the delay keeps growing`
+    : t <= -1
+      ? `, ${-t} min sooner if it keeps recovering`
+      : '';
+};
+/** "is cancelled" / "terminates early" for a leg, from the risk engine's reasons. */
+function stopped(e: AlertEvent, leg: 1 | 2): string | null {
+  const codes = new Set(e.snapshot.reasons.map((r) => r.code));
+  if (codes.has(`LEG${leg}_CANCELLED`)) return 'is cancelled';
+  if (codes.has(`LEG${leg}_SHORT_TERMINATED`))
+    return leg === 1 ? 'terminates before the interchange' : 'terminates before its destination';
+  return null;
+}
 const minsBetween = (from: string, to: string) =>
   Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 60000));
 
@@ -109,11 +131,21 @@ function factLines(e: AlertEvent, ctx: RenderCtx): string[] {
     );
     return lines;
   }
+  const stop1 = stopped(e, 1);
+  const stop2 = stopped(e, 2);
   lines.push(
-    `${s.leg1.trainNo} projected at the interchange ${hhmm(s.leg1.projected)} (scheduled ${hhmm(s.leg1.scheduled)}, ${signed(s.leg1.delayMin)} min).`,
-    `${s.leg2.trainNo} projected to depart ${hhmm(s.leg2.projected)} (scheduled ${hhmm(s.leg2.scheduled)}, ${signed(s.leg2.delayMin)} min).`,
-    `Buffer ${s.bufferMin} min after ${s.transferMin} min transfer, uncertainty ±${s.uncertaintyMin.total} min.`,
+    stop1
+      ? `${s.leg1.trainNo} ${stop1}.`
+      : `${s.leg1.trainNo} projected at the interchange ${hhmm(s.leg1.projected)} (scheduled ${hhmm(s.leg1.scheduled)}; ${delayNow(s.leg1.delayMin)}${trendPart(s.leg1)}).`,
+    stop2
+      ? `${s.leg2.trainNo} ${stop2}.`
+      : `${s.leg2.trainNo} projected to depart ${hhmm(s.leg2.projected)} (scheduled ${hhmm(s.leg2.scheduled)}; ${delayNow(s.leg2.delayMin)}).`,
   );
+  // With a leg cancelled there is no real gap to report.
+  if (!stop1 && !stop2)
+    lines.push(
+      `Buffer ${s.bufferMin} min after ${s.transferMin} min transfer, uncertainty ±${s.uncertaintyMin.total} min.`,
+    );
   const w = why(e);
   if (w) lines.push(`Why: ${w}`);
   lines.push(

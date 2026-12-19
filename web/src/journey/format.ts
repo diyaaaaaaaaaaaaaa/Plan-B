@@ -1,4 +1,4 @@
-import type { RiskState, SourceName } from '@fogmode/core';
+import type { LegSnapshot, RiskSnapshot, RiskState, SourceName } from '@fogmode/core';
 
 export const STATE_LABEL: Record<RiskState, string> = {
   SAFE: 'On track',
@@ -65,4 +65,59 @@ export function delayLabel(min: number): string {
 export function minutesLabel(min: number): string {
   const r = Math.round(min);
   return `${r} min`;
+}
+
+/** Whether a leg will not reach the interchange (leg 1) or not run from it (leg 2), from the risk engine's reasons. */
+export function legStopped(s: RiskSnapshot, leg: 1 | 2): 'cancelled' | 'short-terminated' | null {
+  const codes = new Set(s.reasons.map((r) => r.code));
+  if (codes.has(`LEG${leg}_CANCELLED`)) return 'cancelled';
+  if (codes.has(`LEG${leg}_SHORT_TERMINATED`)) return 'short-terminated';
+  return null;
+}
+
+export const STOPPED_LABEL = {
+  cancelled: 'Cancelled',
+  'short-terminated': 'Terminates early',
+} as const;
+
+/** Minutes the projection adds on top of the current delay (the risk engine's trend term; 0 for leg 2). */
+export function trendMin(leg: LegSnapshot): number {
+  return Math.round(
+    (Date.parse(leg.projected) - Date.parse(leg.scheduled)) / 60_000 - leg.delayMin,
+  );
+}
+
+/** "+36 min if the delay keeps growing" / "5 min sooner if it keeps recovering"; empty when there is no trend. */
+export function trendLabel(min: number): string {
+  if (min >= 1) return `+${min} min if the delay keeps growing`;
+  if (min <= -1) return `${-min} min sooner if it keeps recovering`;
+  return '';
+}
+
+/** Risk-engine reason text with decimals rounded and long ages in hours ("380.9 min ago" → "6 h 21 min ago"). */
+export function tidyReason(text: string): string {
+  return text
+    .replace(/(-?\d+\.\d+) min/g, (_, n: string) => `${Math.round(Number(n))} min`)
+    .replace(/(\d+) min ago/g, (m, n: string) => {
+      const v = Number(n);
+      return v < 60 ? m : `${Math.floor(v / 60)} h ${v % 60} min ago`;
+    });
+}
+
+/** One plain sentence for the top of the page. Every number comes from the snapshot. */
+export function connectionSummary(
+  s: RiskSnapshot,
+  stopped: { 1: ReturnType<typeof legStopped>; 2: ReturnType<typeof legStopped> },
+  station: string,
+): string {
+  const t1 = s.leg1.trainNo;
+  const t2 = s.leg2.trainNo;
+  if (stopped[2])
+    return `${t2} ${stopped[2] === 'cancelled' ? 'is cancelled' : 'terminates early'}, so you can't make this connection.`;
+  if (stopped[1])
+    return `${t1} ${stopped[1] === 'cancelled' ? 'is cancelled' : 'terminates early'}, so it won't get you to ${station}.`;
+  const change = Math.round((Date.parse(s.leg2.projected) - Date.parse(s.leg1.projected)) / 60_000);
+  const times = `${t1} should reach ${station} at ${istTime(s.leg1.projected)} and ${t2} should leave at ${istTime(s.leg2.projected)}.`;
+  if (change < 0) return `${times} ${t2} would leave ${-change} min before ${t1} arrives.`;
+  return `${times} That leaves ${change} min to change trains; you need ${s.transferMin}.`;
 }

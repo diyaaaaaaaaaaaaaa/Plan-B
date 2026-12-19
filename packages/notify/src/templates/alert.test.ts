@@ -7,9 +7,9 @@ describe('renderAlert', () => {
     const r = renderAlert(alertEvent(), { role: 'traveller' });
     expect(r.subject).toBe('Fog Mode · Connection at risk (12006 → 15128)');
     expect(r.text).toContain(
-      '12006 projected at the interchange 10:58 (scheduled 10:15, +43 min).',
+      '12006 projected at the interchange 10:58 (scheduled 10:15; 43 min late now).',
     );
-    expect(r.text).toContain('15128 projected to depart 11:35 (scheduled 11:35, +0 min).');
+    expect(r.text).toContain('15128 projected to depart 11:35 (scheduled 11:35; on time now).');
     expect(r.text).toContain('Buffer 7 min after 30 min transfer, uncertainty ±13 min.');
     // skips the hysteresis bookkeeping reason
     expect(r.text).toContain('Why: 12006 is running 43 min late.');
@@ -109,6 +109,27 @@ describe('renderAlert', () => {
     });
     expect(r.text).toContain('https://wa.me/17372508034?text=ON');
     expect(r.text).toContain('https://wa.me/17372508034?text=join%20twilio-trial');
+  });
+});
+
+describe('trend and cancelled legs', () => {
+  it('splits the projection into the current delay and the trend', () => {
+    const e = alertEvent();
+    e.snapshot.leg1.delayMin = 36;
+    e.snapshot.leg1.projected = '2026-12-20T05:56:00.000Z'; // 10:15 + 36 + 35 = 11:26
+    expect(renderAlert(e, { role: 'traveller' }).text).toContain(
+      '12006 projected at the interchange 11:26 (scheduled 10:15; 36 min late now, +35 min if the delay keeps growing).',
+    );
+  });
+
+  it('says a leg is cancelled instead of giving it times or a gap', () => {
+    const e = alertEvent({ state: 'CANCELLED' });
+    e.snapshot.reasons = [{ code: 'LEG2_CANCELLED', text: '15128 is cancelled.' }];
+    const r = renderAlert(e, { role: 'traveller' });
+    expect(r.subject).toBe('Fog Mode · Train cancelled (12006 → 15128)');
+    expect(r.text).toContain('15128 is cancelled.');
+    expect(r.text).not.toContain('15128 projected to depart');
+    expect(r.text).not.toContain('Buffer');
   });
 });
 
