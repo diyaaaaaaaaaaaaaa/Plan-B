@@ -1,0 +1,55 @@
+# Fog Mode
+
+Warns two-leg train travellers in North India's fog season when leg 1's delay will break leg 2, and hands them a ranked Plan B. Train data comes from third-party, unofficial APIs.
+
+> Work in progress. Sections below are filled in as features land.
+
+## Setup checklist (manual steps)
+
+Nothing here is automated. Do these in order; steps marked _later_ need the deployed API URL (F0.2).
+
+### 1. AWS account
+
+1. Use region `ap-south-1` (Mumbai) for everything.
+2. Install the AWS CLI and SAM CLI; run `aws configure` (or SSO) with a profile that can create IAM roles (including `iam:CreateServiceLinkedRole`, needed for Cognito email OTP).
+3. Create a Budgets alert at $10 (the SAM stack also adds one in F0.2).
+
+### 2. SES (email OTP and alerts)
+
+1. SES console (region `ap-south-1`) > Identities > Create identity > Email address. Use the sender address, e.g. `alerts@<your-domain>` or a personal mailbox.
+2. Open the verification email and click the link. Status must read **Verified**.
+3. Repeat for **every test recipient** (your own login email, Neha demo email, the pickup contact email). In sandbox mode SES delivers only to verified addresses.
+4. Note the identity ARN; the SAM template needs it for Cognito (`EmailSendingAccount = DEVELOPER`).
+5. Production access (optional, may take 1+ days; start early): SES > Account dashboard > Request production access. Mail type: Transactional. Website URL: the Amplify URL (add when known). Describe: one-time login codes and journey alerts, sent only to users who sign up, with a one-click opt-out link and bounce/complaint handling.
+6. Limits to remember in sandbox: 200 messages per 24 h, 1 per second.
+
+### 3. Twilio WhatsApp Sandbox
+
+1. Create a Twilio account and verify your phone number.
+2. Console > Messaging > Try it out > Send a WhatsApp message. Activate the sandbox.
+3. Note the sandbox join code (`join <two-words>`). The sandbox number is **+1 415 523 8886**.
+4. From each test phone, send `join <code>` to that number on WhatsApp. The sandbox session lasts 3 days, then each phone must rejoin. Opening a chat also opens a 24-hour window for free-form replies.
+5. Trial accounts send only to **verified numbers** (up to 5): Console > Phone Numbers > Verified Caller IDs > add each test phone (Neha, pickup contact).
+6. Trial limits: 50 sandbox messages per day, 1 message per 3 seconds.
+7. Copy Account SID and Auth Token (Console home) into AWS Secrets Manager when F1.2 asks. Never commit them.
+8. _Later:_ Sandbox settings > "When a message comes in" > paste `https://<api-id>.execute-api.ap-south-1.amazonaws.com/twilio/inbound`, method POST. The URL must match exactly what the signature check uses.
+
+### 4. Train data API keys (needed for F0.3)
+
+1. irctc.dev: sign in with Google for the free credits; copy the API key.
+2. RailRadar: create an account at railradar.in; free plan is 500 requests/month, 30/min, non-commercial; copy the key.
+3. Store both in Secrets Manager or SSM Parameter Store; for local probing, put them in `.env.local` (git-ignored). Never commit keys, and strip auth headers from anything saved to `fixtures/`.
+
+## Credits and licences
+
+See [CREDITS.md](CREDITS.md).
+
+## Deploy (dev)
+
+```
+# from repo root, esbuild must be on PATH
+export PATH="$PWD/node_modules/.bin:$PATH"   # PowerShell: $env:PATH = "$PWD\node_modules\.bin;$env:PATH"
+cd infra
+sam build --config-env dev
+sam deploy --config-env dev --parameter-overrides Stage=dev CreateBudget=true BudgetEmail=<your-email>
+```

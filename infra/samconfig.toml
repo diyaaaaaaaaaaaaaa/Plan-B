@@ -1,0 +1,32 @@
+version = 0.1
+
+[dev.global.parameters]
+stack_name = "fogmode-dev"
+
+[dev.build.parameters]
+template_file = "template.yaml"
+
+[dev.deploy.parameters]
+template_file = "template.yaml"
+profile = "fogmode"
+region = "ap-south-1"
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+confirm_changeset = true
+parameter_overrides = "Stage=dev CreateBudget=true"
+# BudgetEmail is passed on the command line so no personal email is committed.
+
+[prod.global.parameters]
+stack_name = "fogmode-prod"
+
+[prod.build.parameters]
+template_file = "template.yaml"
+
+[prod.deploy.parameters]
+template_file = "template.yaml"
+profile = "fogmode"
+region = "ap-south-1"
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+confirm_changeset = true
+parameter_overrides = "Stage=prod CreateBudget=false"

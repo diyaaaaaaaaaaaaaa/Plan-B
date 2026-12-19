@@ -3,6 +3,7 @@
   "references": [
     { "path": "packages/core" },
     { "path": "packages/providers" },
-    { "path": "packages/notify" }
+    { "path": "packages/notify" },
+    { "path": "services/hello" }
   ]
 }
