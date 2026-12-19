@@ -1,1 +1,2 @@
 - SAM esbuild build failed with "Cannot find esbuild": SAM only finds it on PATH or in the function dir. Fix: esbuild is a devDependency of `services/hello` (workspace) and `node_modules/.bin` is put on PATH for `sam build`. The HTTP API uses the `$default` stage, so URLs carry no stage segment.
+- `sam deploy` shipped raw TS source (Cannot find module 'index'): `template_file` under deploy.parameters bypasses .aws-sam/build. Removed it; deploy now uses the built template.

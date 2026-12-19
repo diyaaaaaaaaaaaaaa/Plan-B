@@ -7,7 +7,6 @@ stack_name = "fogmode-dev"
 template_file = "template.yaml"
 
 [dev.deploy.parameters]
-template_file = "template.yaml"
 profile = "fogmode"
 region = "ap-south-1"
 capabilities = "CAPABILITY_IAM"
@@ -23,7 +22,6 @@ stack_name = "fogmode-prod"
 template_file = "template.yaml"
 
 [prod.deploy.parameters]
-template_file = "template.yaml"
 profile = "fogmode"
 region = "ap-south-1"
 capabilities = "CAPABILITY_IAM"
