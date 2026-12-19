@@ -6,6 +6,9 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1194.0",
+    "@aws-sdk/client-sesv2": "^3.1194.0",
+    "@aws-sdk/lib-dynamodb": "^3.1194.0",
     "@fogmode/core": "*",
     "twilio": "^6.4.1"
   }

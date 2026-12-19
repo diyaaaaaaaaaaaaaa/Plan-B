@@ -15,6 +15,9 @@ const FUNCTIONS = [
   { name: 'recorder', entry: 'services/recorder/src/handler.ts' },
   { name: 'whatsapp-optin', entry: 'services/whatsapp-optin/src/handler.ts' },
   { name: 'twilio-inbound', entry: 'services/twilio-inbound/src/handler.ts' },
+  { name: 'notify-email', entry: 'services/notify-email/src/handler.ts' },
+  { name: 'notify-whatsapp', entry: 'services/notify-whatsapp/src/handler.ts' },
+  { name: 'email-optout', entry: 'services/email-optout/src/handler.ts' },
 ];
 
 for (const { name, entry } of FUNCTIONS) {

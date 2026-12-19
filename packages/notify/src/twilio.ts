@@ -16,17 +16,23 @@ export function isValidTwilioSignature(
   return twilio.validateRequest(authToken, signature, url, params);
 }
 
-/** Sends a free-form WhatsApp message; returns the Twilio message SID. */
+export type WhatsAppContent =
+  { body: string } | { contentSid: string; contentVariables: Record<string, string> };
+
+/** Sends a WhatsApp message (free-form body or Content template); returns the Twilio message SID. */
 export async function sendWhatsApp(
   creds: TwilioCreds,
   fromE164: string,
   toE164: string,
-  body: string,
+  content: string | WhatsAppContent,
 ): Promise<string> {
+  const c = typeof content === 'string' ? { body: content } : content;
   const msg = await twilio(creds.accountSid, creds.authToken).messages.create({
     from: `whatsapp:${fromE164}`,
     to: `whatsapp:${toE164}`,
-    body,
+    ...('body' in c
+      ? { body: c.body }
+      : { contentSid: c.contentSid, contentVariables: JSON.stringify(c.contentVariables) }),
   });
   return msg.sid;
 }

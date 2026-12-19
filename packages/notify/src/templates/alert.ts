@@ -1,0 +1,216 @@
+import type { AlertEvent, LegSnapshot, PlanBOption, RiskState, SourceAge } from '@fogmode/core';
+import { waLink } from '../whatsapp.js';
+
+export type Role = 'traveller' | 'family';
+
+export interface Rendered {
+  subject: string;
+  /** Plain-text email body. */
+  text: string;
+  html: string;
+  /** Short free-form WhatsApp text (used only if the account allows free-form). */
+  short: string;
+  /** Variables for a WhatsApp Content template: 1 = headline, 2 = details. */
+  vars: { '1': string; '2': string };
+}
+
+export interface RenderCtx {
+  role: Role;
+  travellerName?: string;
+  /** One-click email opt-out link (email only). */
+  optOutUrl?: string;
+  /** For WINDOW_REMINDER: the WhatsApp sender and join phrase. */
+  sender?: string;
+  joinPhrase?: string;
+}
+
+const STATE: Record<RiskState, string> = {
+  SAFE: 'Connection safe',
+  AT_RISK: 'Connection at risk',
+  LIKELY_MISSED: 'Connection likely missed',
+  CANCELLED: 'Train cancelled',
+};
+const SOURCE: Record<SourceAge['source'], string> = {
+  irctcdev: 'irctc.dev',
+  railradar: 'RailRadar',
+  replay: 'recorded data',
+};
+const SKIP_WHY = new Set(['HELD_PENDING_CONFIRMATION', 'ESCALATED_IMMEDIATELY']);
+
+/** "10:58" in IST. */
+export function hhmm(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+/** "19 Dec" in IST. */
+function day(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    day: 'numeric',
+    month: 'short',
+  });
+}
+
+const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+const minsBetween = (from: string, to: string) =>
+  Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 60000));
+
+/** "now" for ages: the virtual clock in replay, otherwise when the alert was created. */
+const nowOf = (e: AlertEvent) => e.replay?.virtualNow ?? e.createdAt;
+
+/** Source and age of one leg's data, e.g. "RailRadar as of 10:21, last reported at Panipat 12 min ago". */
+export function sourceLine(leg: LegSnapshot, now: string): string {
+  const parts = [`${SOURCE[leg.source]} as of ${hhmm(leg.observedAt)}`];
+  if (leg.lastReportedAt) {
+    const where = leg.lastReportedStation ? ` at ${leg.lastReportedStation}` : '';
+    parts.push(`last reported${where} ${minsBetween(leg.lastReportedAt, now)} min ago`);
+  }
+  return parts.join(', ');
+}
+
+function why(e: AlertEvent): string | undefined {
+  return e.snapshot.reasons.find((r) => !SKIP_WHY.has(r.code))?.text;
+}
+
+function headline(e: AlertEvent, ctx: RenderCtx): string {
+  const replay = e.mode === 'replay' ? 'REPLAY · ' : '';
+  const whose = ctx.role === 'family' ? `${ctx.travellerName ?? 'Your family member'}: ` : '';
+  const trains = `${e.snapshot.leg1.trainNo} → ${e.snapshot.leg2.trainNo}`;
+  if (e.kind === 'ALTERNATIVE_CHOSEN') return `${replay}Fog Mode · ${whose}new plan (${trains})`;
+  if (e.kind === 'WINDOW_REMINDER')
+    return `${replay}Fog Mode · keep WhatsApp alerts on (${trains})`;
+  return `${replay}Fog Mode · ${whose}${STATE[e.state]} (${trains})`;
+}
+
+function chosenOption(e: AlertEvent): PlanBOption | undefined {
+  return e.chosen && e.planB?.options.find((o) => o.trainNo === e.chosen!.trainNo);
+}
+
+/** Facts shared by every channel, one per line. Every number comes from the event. */
+function factLines(e: AlertEvent, ctx: RenderCtx): string[] {
+  const s = e.snapshot;
+  const now = nowOf(e);
+  const lines: string[] = [];
+  if (e.mode === 'replay' && e.replay)
+    lines.push(
+      `REPLAY of ${day(`${e.replay.recordedDate}T12:00:00+05:30`)} at ${e.replay.speed}x, virtual time ${hhmm(now)}.`,
+    );
+  if (e.kind === 'ALTERNATIVE_CHOSEN' && e.chosen) {
+    const o = chosenOption(e);
+    const who = ctx.role === 'family' ? (ctx.travellerName ?? 'Your family member') : 'You';
+    lines.push(
+      o
+        ? `${who} chose option ${e.chosen.option}: ${o.trainNo} ${o.trainName}, departs ${hhmm(o.departure.projected)}, arrives ${hhmm(o.arrival.projected)} (projected).`
+        : `${who} chose option ${e.chosen.option}: train ${e.chosen.trainNo}.`,
+    );
+    return lines;
+  }
+  lines.push(
+    `${s.leg1.trainNo} projected at the interchange ${hhmm(s.leg1.projected)} (scheduled ${hhmm(s.leg1.scheduled)}, ${signed(s.leg1.delayMin)} min).`,
+    `${s.leg2.trainNo} projected to depart ${hhmm(s.leg2.projected)} (scheduled ${hhmm(s.leg2.scheduled)}, ${signed(s.leg2.delayMin)} min).`,
+    `Buffer ${s.bufferMin} min after ${s.transferMin} min transfer, uncertainty ±${s.uncertaintyMin.total} min.`,
+  );
+  const w = why(e);
+  if (w) lines.push(`Why: ${w}`);
+  lines.push(
+    `Data: ${s.leg1.trainNo} ${sourceLine(s.leg1, now)}; ${s.leg2.trainNo} ${sourceLine(s.leg2, now)}.`,
+  );
+  return lines;
+}
+
+const esc = (t: string) =>
+  t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function planBText(options: PlanBOption[]): string[] {
+  return options.map((o) => {
+    const seat = o.seats[0] ? `${o.seats[0].class} ${o.seats[0].status}` : 'seats unknown';
+    const fare = o.fares.length
+      ? `from ₹${Math.min(...o.fares.map((f) => f.totalFare))}`
+      : 'fare unknown';
+    const pf = o.platform ? `, platform ${o.platform.number} (tentative)` : '';
+    return `${o.rank}. ${o.trainNo} ${o.trainName}: departs ${hhmm(o.departure.projected)}, arrives ${hhmm(o.arrival.projected)}, ${seat}, ${fare}${pf}. Book: ${o.bookUrl}`;
+  });
+}
+
+function planBHtml(options: PlanBOption[]): string {
+  const rows = options
+    .map((o) => {
+      const seats =
+        o.seats.map((x) => `${esc(x.class)} ${esc(x.status)}`).join('<br>') || 'unknown';
+      const fares =
+        o.fares
+          .map((f) => `${esc(f.class)} ₹${f.totalFare}${f.tatkal ? ' (Tatkal)' : ''}`)
+          .join('<br>') || 'unknown';
+      const pf = o.platform ? `${esc(o.platform.number)} (tentative)` : '—';
+      return `<tr><td>${o.rank}</td><td>${esc(o.trainNo)} ${esc(o.trainName)}</td><td>${hhmm(o.departure.projected)}</td><td>${hhmm(o.arrival.projected)}</td><td>${seats}</td><td>${fares}</td><td>${pf}</td><td><a href="${esc(o.bookUrl)}">Book on IRCTC</a></td></tr>`;
+    })
+    .join('');
+  return `<h3>Plan B</h3><table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse"><tr><th>#</th><th>Train</th><th>Departs</th><th>Arrives</th><th>Seats</th><th>Fare</th><th>Platform</th><th></th></tr>${rows}</table><p>Times are projected. Seats and fares are as of the time shown in the app.</p>`;
+}
+
+export function renderAlert(e: AlertEvent, ctx: RenderCtx): Rendered {
+  const subject = headline(e, ctx);
+  const facts = factLines(e, ctx);
+  const plan = e.kind !== 'ALTERNATIVE_CHOSEN' && e.planB?.options.length ? e.planB.options : [];
+  const footer =
+    'Train data comes from independent third-party services, not official Indian Railways data.';
+
+  if (e.kind === 'WINDOW_REMINDER') {
+    const on = ctx.sender ? waLink(ctx.sender, 'ON') : '';
+    const join = ctx.sender && ctx.joinPhrase ? waLink(ctx.sender, ctx.joinPhrase) : '';
+    const text = [
+      subject,
+      'To keep getting alerts on WhatsApp during your journey, send ON to Fog Mode on WhatsApp.',
+      on && `Send ON: ${on}`,
+      join && `If WhatsApp says you left the trial, first send the join phrase: ${join}`,
+      ctx.optOutUrl && `Stop these emails: ${ctx.optOutUrl}`,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+    const html = `<p><strong>${esc(subject)}</strong></p><p>To keep getting alerts on WhatsApp during your journey, send ON to Fog Mode on WhatsApp.</p>${on ? `<p><a href="${esc(on)}">Send ON on WhatsApp</a></p>` : ''}${join ? `<p>If WhatsApp says you left the trial, <a href="${esc(join)}">send the join phrase</a> first.</p>` : ''}${ctx.optOutUrl ? `<p><small><a href="${esc(ctx.optOutUrl)}">Stop these emails</a></small></p>` : ''}`;
+    return {
+      subject,
+      text,
+      html,
+      short: `${subject}. Reply ON to keep alerts on.`,
+      vars: { '1': subject, '2': 'Reply ON to keep alerts on.' },
+    };
+  }
+
+  const text = [
+    subject,
+    facts.join('\n'),
+    plan.length ? ['Plan B:', ...planBText(plan)].join('\n') : '',
+    `Journey: ${e.journeyUrl}`,
+    footer,
+    ctx.optOutUrl ? `Stop these emails: ${ctx.optOutUrl}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  const html = [
+    `<p><strong>${esc(subject)}</strong></p>`,
+    `<p>${facts.map(esc).join('<br>')}</p>`,
+    plan.length ? planBHtml(plan) : '',
+    `<p><a href="${esc(e.journeyUrl)}">Open the journey</a></p>`,
+    `<p><small>${esc(footer)}</small></p>`,
+    ctx.optOutUrl
+      ? `<p><small><a href="${esc(ctx.optOutUrl)}">Stop these emails</a></small></p>`
+      : '',
+  ].join('');
+  // WhatsApp stays short: state, key times, one line of why, link.
+  const waFacts = facts.filter((l) => !l.startsWith('Data:'));
+  const details = [...waFacts, `Data ${sourceLine(e.snapshot.leg1, nowOf(e))}.`, e.journeyUrl].join(
+    ' ',
+  );
+  return {
+    subject,
+    text,
+    html,
+    short: `${subject}\n${details}`,
+    vars: { '1': subject, '2': details },
+  };
+}
