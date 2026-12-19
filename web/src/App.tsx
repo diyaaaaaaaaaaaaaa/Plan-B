@@ -5,6 +5,7 @@ import { WhatsAppPanels } from './WhatsApp';
 import {
   confirmSignup,
   currentUserEmail,
+  friendlyError,
   logout,
   resendConfirmation,
   startSignIn,
@@ -39,7 +40,7 @@ function useAction() {
     try {
       await fn();
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e));
     } finally {
       setBusy(false);
     }
