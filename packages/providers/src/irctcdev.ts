@@ -1,3 +1,4 @@
+import { istIso, parseIrctcTimestamp } from '@fogmode/core';
 import type {
   Availability,
   CallOptions,
@@ -72,6 +73,10 @@ export class IrctcDevProvider implements TrainDataProvider {
           : 'unknown',
       delayMinutes: d.currentDelayMin,
       lastReportedStation: { name: d.currentLocation },
+      lastReportedAt: (() => {
+        const t = parseIrctcTimestamp(d.lastUpdated);
+        return t === null ? undefined : istIso(t);
+      })(),
       stops: d.stops.map((s) => ({
         name: s.stationName,
         delayMinutes: s.delayMin,

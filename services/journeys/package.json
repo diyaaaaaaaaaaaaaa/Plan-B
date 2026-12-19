@@ -1,0 +1,16 @@
+{
+  "name": "@fogmode/svc-journeys",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-lambda": "^3.0.0",
+    "@aws-sdk/client-dynamodb": "^3.0.0",
+    "@aws-sdk/lib-dynamodb": "^3.0.0",
+    "@fogmode/core": "*",
+    "@fogmode/providers": "*"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

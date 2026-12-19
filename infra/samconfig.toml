@@ -20,9 +20,6 @@ stack_name = "fogmode-dev2"
 
 [dev2.build.parameters]
 template_file = "template.yaml"
-# Bundle from the repo so workspace packages (@fogmode/core, @fogmode/notify) resolve.
-# Run `npx tsc -b` from the repo root first: those packages are imported from dist/.
-build_in_source = true
 
 [dev2.deploy.parameters]
 profile = "fogmode"

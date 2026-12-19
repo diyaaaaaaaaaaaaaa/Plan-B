@@ -218,6 +218,127 @@ Resources:
       LogGroupName: !Sub /aws/lambda/${ApiFunction}
       RetentionInDays: 14
 
+  JourneysFunction:
+    Type: AWS::Serverless::Function
+    # Bundled by `npm run bundle` (workspace imports); no BuildMethod.
+    Properties:
+      CodeUri: ../.build/journeys/
+      Handler: handler.handler
+      Timeout: 30
+      Environment:
+        Variables:
+          POLLER_NAME: !Sub fogmode-${Stage}-poller
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - S3ReadPolicy: { BucketName: !Ref Bucket }
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/*
+            - Effect: Allow
+              Action: lambda:InvokeFunction
+              Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fogmode-${Stage}-poller
+      Events:
+        CreateJourney:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /journeys, Method: POST }
+        ListJourneys:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /journeys, Method: GET }
+        GetJourney:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: '/journeys/{id}', Method: GET }
+        DeleteJourney:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: '/journeys/{id}', Method: DELETE }
+        SetReplay:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: '/journeys/{id}/replay', Method: POST }
+
+  JourneysLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${JourneysFunction}
+      RetentionInDays: 14
+
+  # ---- A2: alerts topic, poller, per-journey schedules ----
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub fogmode-${Stage}-alerts
+
+  AlertTopicArnParam:
+    Type: AWS::SSM::Parameter
+    Properties:
+      # Per stage, not SsmPrefix: dev2 shares dev's keys but must not overwrite dev's topic ARN.
+      Name: !Sub /fogmode/${Stage}/alerts/topicArn
+      Type: String
+      Value: !Ref AlertTopic
+
+  PollScheduleGroup:
+    Type: AWS::Scheduler::ScheduleGroup
+    Properties:
+      Name: !Sub fogmode-${Stage}-polls
+
+  # Names are built from Stage (not !GetAtt) so the poller, its role and the journeys Lambda do not form a cycle.
+  PollSchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: scheduler.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: { 'aws:SourceAccount': !Ref AWS::AccountId }
+      Policies:
+        - PolicyName: invoke-poller
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fogmode-${Stage}-poller
+
+  PollerFunction:
+    Type: AWS::Serverless::Function
+    # Bundled by `npm run bundle` (workspace imports); no BuildMethod.
+    Properties:
+      FunctionName: !Sub fogmode-${Stage}-poller
+      CodeUri: ../.build/poller/
+      Handler: handler.handler
+      Timeout: 60
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Environment:
+        Variables:
+          ALERT_TOPIC_ARN: !Ref AlertTopic
+          SCHEDULE_GROUP: !Ref PollScheduleGroup
+          SCHEDULER_ROLE_ARN: !GetAtt PollSchedulerRole.Arn
+          POLLER_ARN: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fogmode-${Stage}-poller
+          WEB_BASE_URL: http://localhost:5173
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt AlertTopic.TopicName }
+        - S3ReadPolicy: { BucketName: !Ref Bucket }
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/*
+            - Effect: Allow
+              Action: [scheduler:CreateSchedule, scheduler:UpdateSchedule, scheduler:DeleteSchedule]
+              Resource: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/${PollScheduleGroup}/*
+            - Effect: Allow
+              Action: iam:PassRole
+              Resource: !GetAtt PollSchedulerRole.Arn
+
+  PollerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/fogmode-${Stage}-poller
+      RetentionInDays: 14
+
   RecorderFunction:
     Type: AWS::Serverless::Function
     Metadata:
@@ -291,20 +412,9 @@ Resources:
   # --- Track B: messaging ---
   WhatsAppOptinFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Format: esm
-        Target: es2022
-        Sourcemap: true
-        OutExtension:
-          - .js=.mjs
-        Banner:
-          - js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);
-        EntryPoints:
-          - src/handler.ts
+    # Bundled by `npm run bundle` (workspace imports); no BuildMethod.
     Properties:
-      CodeUri: ../services/whatsapp-optin/
+      CodeUri: ../.build/whatsapp-optin/
       Handler: handler.handler
       Environment:
         Variables:
@@ -337,20 +447,9 @@ Resources:
 
   TwilioInboundFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Format: esm
-        Target: es2022
-        Sourcemap: true
-        OutExtension:
-          - .js=.mjs
-        Banner:
-          - js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);
-        EntryPoints:
-          - src/handler.ts
+    # Bundled by `npm run bundle` (workspace imports); no BuildMethod.
     Properties:
-      CodeUri: ../services/twilio-inbound/
+      CodeUri: ../.build/twilio-inbound/
       Handler: handler.handler
       Timeout: 15
       Environment:
@@ -394,3 +493,6 @@ Outputs:
   TwilioWebhookUrl:
     Description: Paste into Twilio Console > Try out WhatsApp > Inbound > Auto-Reply > Custom
     Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com/twilio/inbound
+  AlertTopicArn:
+    Description: Poller publishes AlertEvent JSON here; Track B notifier Lambdas subscribe.
+    Value: !Ref AlertTopic

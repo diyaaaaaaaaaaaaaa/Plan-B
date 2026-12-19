@@ -23,16 +23,16 @@ Nothing here is automated. Do these in order; steps marked _later_ need the depl
 5. Production access (optional, may take 1+ days; start early): SES > Account dashboard > Request production access. Mail type: Transactional. Website URL: the Amplify URL (add when known). Describe: one-time login codes and journey alerts, sent only to users who sign up, with a one-click opt-out link and bounce/complaint handling.
 6. Limits to remember in sandbox: 200 messages per 24 h, 1 per second.
 
-### 3. Twilio WhatsApp Sandbox
+### 3. Twilio WhatsApp ("Try out WhatsApp" flow)
+
+We use the new Console "Try out WhatsApp" flow, not the legacy sandbox.
 
 1. Create a Twilio account and verify your phone number.
-2. Console > Messaging > Try it out > Send a WhatsApp message. Activate the sandbox.
-3. Note the sandbox join code (`join <two-words>`). The sandbox number is **+1 415 523 8886**.
-4. From each test phone, send `join <code>` to that number on WhatsApp. The sandbox session lasts 3 days, then each phone must rejoin. Opening a chat also opens a 24-hour window for free-form replies.
-5. Trial accounts send only to **verified numbers** (up to 5): Console > Phone Numbers > Verified Caller IDs > add each test phone (Neha, pickup contact).
-6. Trial limits: 50 sandbox messages per day, 1 message per 3 seconds.
-7. Copy Account SID and Auth Token (Console home) into AWS Secrets Manager when F1.2 asks. Never commit them.
-8. _Later:_ Sandbox settings > "When a message comes in" > paste `https://<api-id>.execute-api.ap-south-1.amazonaws.com/twilio/inbound`, method POST. The URL must match exactly what the signature check uses.
+2. Console > Messaging > Try it out > Send a WhatsApp message. Note the sender number **+1 737 250 8034** and the join phrase **`join twilio-trial`**.
+3. From each test phone (traveller and family contact), send `join twilio-trial` to +1 737 250 8034 on WhatsApp. A message from the user opens a 24-hour window for free-form replies. We do not know whether the 3-day join expiry of the old sandbox applies here, so reminder emails always include the rejoin link.
+4. Trial accounts send only to **verified numbers**: add each test phone (Prachi, her father) under Verified Caller IDs. Trial limits (messages per day, 1 message per 3 seconds) still apply; check the Console for current numbers.
+5. Account SID and Auth Token are stored in SSM Parameter Store (SecureString) as `/fogmode/dev/twilio/accountSid` and `/fogmode/dev/twilio/authToken`. Never commit them.
+6. _Later:_ on the Try out page, set the inbound webhook under **Inbound > Auto-Reply > Custom**: paste `<ApiUrl>/twilio/inbound` (the full URL, no stage segment), method POST. The URL must match exactly what the signature check uses.
 
 ### 4. Train data API keys (needed for F0.3)
 
@@ -49,6 +49,20 @@ npm run dev -w @fogmode/web          # http://localhost:5173 (allowed by the API
 
 Sign-up needs an SES-verified email while SES is in sandbox. Add the Amplify URL to `CorsOrigins` when hosting.
 
+## Create a live journey (until the journey page exists)
+
+1. Run the web app (`npm run dev -w @fogmode/web`), open http://localhost:5173 and sign in.
+2. Open browser DevTools (F12), then the **Application** tab, then **Local Storage**, then `http://localhost:5173`.
+3. Find the key that looks like `CognitoIdentityServiceProvider.<clientId>.<yourUserId>.idToken` and copy its **value** (a long `eyJ...` string). Use the **idToken**, not `accessToken`. It expires after about an hour; copy it again if you get 401.
+4. Run (your profile needs an email and a mobile number first):
+
+```
+node scripts/create-journey.mjs --token <ID_TOKEN> --date 2026-12-20 --dad-name Papa --dad-phone +91XXXXXXXXXX --dad-email dad@example.com
+```
+
+Polling starts one hour before 12006 leaves Kalka. Follow it with
+`aws logs tail /aws/lambda/fogmode-dev-poller --profile fogmode --region ap-south-1 --follow`.
+
 ## Credits and licences
 
 See [CREDITS.md](CREDITS.md).
@@ -58,6 +72,7 @@ See [CREDITS.md](CREDITS.md).
 ```
 # from repo root, esbuild must be on PATH
 export PATH="$PWD/node_modules/.bin:$PATH"   # PowerShell: $env:PATH = "$PWD\node_modules\.bin;$env:PATH"
+npm run bundle                               # bundles functions that import @fogmode/* into .build/
 cd infra
 sam build --config-env dev
 sam deploy --config-env dev --parameter-overrides Stage=dev CreateBudget=true BudgetEmail=<your-email> SesSenderEmail=<ses-verified-sender>
@@ -78,12 +93,12 @@ The teammate deploys their own stack, `fogmode-dev2`, into the same AWS account.
 
 ```
 export PATH="$PWD/node_modules/.bin:$PATH"
-npx tsc -b   # workspace packages are bundled from dist/
+npm run bundle   # bundles functions that import @fogmode/* into .build/
 cd infra
 sam build --config-env dev2
-sam deploy --config-env dev2
+sam deploy --config-env dev2 --parameter-overrides Stage=dev2 SsmPrefix=/fogmode/dev CreateBudget=false RecorderEnabled=false SesSenderEmail=<ses-verified-sender>
 ```
 
-Do not pass `--parameter-overrides` on the command line for dev2: it replaces every override in `samconfig.toml`, which would turn the recorder back on.
+`SesSenderEmail` has no default and is kept out of the repo, so it goes on the command line. Command-line overrides replace every override in `samconfig.toml`, so repeat them all (leaving out `RecorderEnabled=false` would turn the recorder on).
 
 After the first dev2 deploy, copy the `TwilioWebhookUrl` stack output into Twilio Console > Try out WhatsApp > Inbound > Auto-Reply > Custom (method POST). Only one stack can receive WhatsApp replies at a time.

@@ -22,6 +22,7 @@ describe('IrctcDevProvider', () => {
       observedAt: '2026-12-19T08:00:00.000Z',
     });
     expect(s.lastReportedStation).toEqual({ name: 'New Delhi' });
+    expect(s.lastReportedAt).toBe('2026-12-18T00:05:00.000+05:30'); // lastUpdated '18 Dec 2026 00:05' read as IST
     expect(s.stops.length).toBeGreaterThan(10);
     expect(s.stops[0]!.code).toBeUndefined();
   });

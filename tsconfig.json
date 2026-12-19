@@ -7,6 +7,8 @@
     { "path": "services/hello" },
     { "path": "services/recorder" },
     { "path": "services/api" },
+    { "path": "services/journeys" },
+    { "path": "services/poller" },
     { "path": "services/whatsapp-optin" },
     { "path": "services/twilio-inbound" }
   ]
