@@ -60,12 +60,17 @@ export interface PollStore {
       hysteresis: HysteresisState;
       meta: PollMeta;
       nowIso: string;
+      /** Replay only: reject the whole save if the journey was reset since this tick began. */
+      epoch?: number;
     },
   ): Promise<void>;
   setStatus(id: string, status: 'completed', nowIso: string): Promise<void>;
   /** Replay journeys: the clock and how far (virtual ms) the runner has evaluated. */
-  getReplay(id: string): Promise<{ state: ReplayState; processedMs: number | null } | undefined>;
-  setReplayProcessed(id: string, virtualMs: number): Promise<void>;
+  getReplay(
+    id: string,
+  ): Promise<{ state: ReplayState; processedMs: number | null; epoch: number } | undefined>;
+  /** `epoch` fences out a tick that was running when the journey was reset (see resetReplay). */
+  setReplayProcessed(id: string, virtualMs: number, epoch?: number): Promise<void>;
 }
 
 export interface PollDeps {
@@ -96,6 +101,8 @@ export interface PollDeps {
   }): Promise<PlanB | null>;
   /** True only for deps built by the replay runner: they poll replay journeys, live deps poll live ones. */
   replayMode?: boolean;
+  /** Replay runner only: the journey's reset epoch when this tick started; saves are rejected if it has changed. */
+  replayEpoch?: number;
 }
 
 export type PollOutcome =
@@ -324,6 +331,7 @@ export async function pollJourney(deps: PollDeps, journeyId: string): Promise<Po
     hysteresis: assessment.hysteresis,
     meta: newMeta,
     nowIso,
+    epoch: deps.replayEpoch,
   });
 
   if (kind) {

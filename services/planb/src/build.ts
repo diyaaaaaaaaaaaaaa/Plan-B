@@ -42,6 +42,8 @@ export interface BuildDeps {
   /** Gate for irctc.dev's 10-per-minute endpoints. false = skip the call. */
   gate: { acquire(): Promise<boolean> };
   log(e: Record<string, unknown>): void;
+  /** Replay with recorded snapshots: what was served and when it was recorded (replaces the "fetched now" warning). */
+  replayNotes?(): string[];
 }
 
 const hhmm = (iso: string) =>
@@ -80,16 +82,19 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
   const earliestDep = leg1Arr + j.minTransferMin * MIN;
 
   // ---- F2.1 candidates ----
+  const searchFailed: string[] = [];
   const found = await Promise.all(
     searchDates(earliestDep).map(async (date) => ({
       date,
-      trains: await deps.data.searchBetween(j.interchange, dest, date, { critical: true }),
+      trains: await deps.data
+        .searchBetween(j.interchange, dest, date, { critical: true })
+        .catch(() => (searchFailed.push(date), [])),
     })),
   );
   const cands = selectCandidates(found, earliestDep, [j.leg1.trainNo, j.leg2.trainNo]);
 
   const work: Work[] = cands.map((c) => ({ c, delayMin: 0, fares: [], seats: [], warnings: [] }));
-  const global: string[] = [];
+  const global: string[] = searchFailed.map((d) => `Train search for ${d} unavailable.`);
   if (
     s.state === 'CANCELLED' &&
     s.reasons.some((r) => r.code === 'LEG1_CANCELLED' || r.code === 'LEG1_SHORT_TERMINATED')
@@ -97,11 +102,6 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
     global.push(
       `${j.leg1.trainNo} is cancelled or short of ${j.interchange}: these options assume you reach ${j.interchange} another way.`,
     );
-  if (input.replay)
-    global.push(
-      'Replay: seats, fares and platforms are fetched now, not as they were on the replayed day.',
-    );
-
   // ---- F2.2 enrichment: schedule + own live delay (no 10/min limit) ----
   await Promise.all(
     work.map(async (w) => {
@@ -140,19 +140,33 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
         deps.data.getFare(w.c.summary.trainNo, j.interchange, dest, []),
       )) ?? [];
   }
-  const cheapestClass = (w: Work) =>
-    [...w.fares].sort((a, b) => a.totalFare - b.totalFare)[0]?.class;
+  const byFare = (w: Work) =>
+    [...w.fares].sort((a, b) => a.totalFare - b.totalFare).map((f) => f.class);
   for (const w of live) {
-    const cls = cheapestClass(w);
-    if (!cls) continue;
-    if (!(await deps.gate.acquire())) {
-      w.warnings.push('Seat availability not fetched (rate limit).');
-      continue;
+    const classes = byFare(w);
+    if (!classes.length) continue;
+    // Cheapest class first; irctc.dev answers SEAT_AVAILABILITY_ERROR for some pairs, so retry once with the next one.
+    for (const [i, cls] of classes.slice(0, 2).entries()) {
+      if (!(await deps.gate.acquire())) {
+        w.warnings.push('Seat availability not fetched (rate limit).');
+        break;
+      }
+      try {
+        w.seats = await deps.data.getAvailability(
+          w.c.summary.trainNo,
+          j.interchange,
+          dest,
+          w.c.date,
+          [cls],
+        );
+        break;
+      } catch (e) {
+        const msg = (e as Error).message;
+        if (i === 0 && classes.length > 1 && /SEAT_AVAILABILITY_ERROR/.test(msg)) continue;
+        w.warnings.push(`Seat availability unavailable (${msg.slice(0, 80)})`);
+        break;
+      }
     }
-    w.seats =
-      (await attempt(w, 'Seat availability', () =>
-        deps.data.getAvailability(w.c.summary.trainNo, j.interchange, dest, w.c.date, [cls]),
-      )) ?? [];
   }
   for (const w of live) {
     if (w.c.departureMs + w.delayMin * MIN - nowMs > CHART_WINDOW_H * 3_600_000) continue;
@@ -205,6 +219,17 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
     }),
   );
 
+  if (input.replay) {
+    const notes = deps.replayNotes?.() ?? [];
+    global.push(
+      ...(notes.length
+        ? notes
+        : [
+            'Replay: seats, fares and platforms are fetched now, not as they were on the replayed day.',
+          ]),
+    );
+  }
+  const globalAll = [...global];
   const options: PlanBOption[] = ranked.map(({ w, score }, i) => {
     const sm = w.c.summary;
     const depSched = w.c.departureMs;
@@ -304,7 +329,7 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
       bookUrl: BOOK_URL,
       score,
       why,
-      warnings: [...new Set([...global, ...warnings])],
+      warnings: [...new Set([...globalAll, ...warnings])],
     };
   });
 

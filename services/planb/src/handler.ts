@@ -5,7 +5,10 @@ import {
   createAwsProviders,
   ReplayProvider,
   s3RecordingStore,
+  s3SnapshotStore,
+  SnapshotFetcher,
   withPreStart,
+  withSnapshots,
 } from '@fogmode/providers';
 import { buildPlanB } from './build.js';
 import { WindowLimiter } from './limiter.js';
@@ -14,6 +17,7 @@ const table = process.env.TABLE_NAME!;
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const providers = createAwsProviders({ ssmPrefix: process.env.SSM_PREFIX!, table });
 const recordings = s3RecordingStore(process.env.BUCKET_NAME!);
+const snapshots = s3SnapshotStore(process.env.BUCKET_NAME!);
 
 const GATE_MAX = 9; // irctc.dev: 10 per minute on availability/fare/board/chart; keep one spare
 const BUDGET_MS = 45_000; // calls that would wait past this are skipped, never block the alert
@@ -42,11 +46,22 @@ export async function handler(event: PlanBEvent): Promise<PlanB> {
       )
     : providers.irctcdev; // candidates' own delay from irctc.dev: keeps RailRadar's small budget for the poller
 
+  // Replay: serve board/search/fare/seats/chart from the newest recorded snapshot at or before the virtual time, when
+  // the day has snapshots. No snapshots for that day: fetch live (and the options say so).
+  const snaps = event.replay
+    ? new SnapshotFetcher(snapshots, event.replay.recordedDate, () => nowMs)
+    : undefined;
+  const useSnaps = snaps ? await snaps.hasData() : false;
+
   const planB = await buildPlanB(
     {
-      data: providers.composite,
+      data: useSnaps ? withSnapshots(providers.composite, snaps!) : providers.composite,
       live,
-      gate: new WindowLimiter(GATE_MAX, 60_000, Date.now() + BUDGET_MS),
+      // Snapshot reads make no irctc.dev calls, so there is nothing to pace.
+      gate: useSnaps
+        ? { acquire: async () => true }
+        : new WindowLimiter(GATE_MAX, 60_000, Date.now() + BUDGET_MS),
+      ...(useSnaps && { replayNotes: () => snaps!.notes() }),
       log: (e) => console.log(JSON.stringify(e)),
     },
     {

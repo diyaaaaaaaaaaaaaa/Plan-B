@@ -30,6 +30,18 @@ const KEYS = [
 ];
 const TTL_DAYS = 30;
 // Real clock, not the reading's time: a replay's virtual time is in the past and would expire at once.
+/** Condition for a replay write: the journey's reset epoch is still the one the tick started with (absent = 0). */
+const fenceCondition = (epoch: number | undefined) =>
+  epoch === undefined
+    ? { expr: 'attribute_exists(PK)', values: {} as Record<string, unknown> }
+    : {
+        expr:
+          epoch === 0
+            ? 'attribute_exists(PK) AND (attribute_not_exists(replayEpoch) OR replayEpoch = :ep)'
+            : 'attribute_exists(PK) AND replayEpoch = :ep',
+        values: { ':ep': epoch } as Record<string, unknown>,
+      };
+
 const ttlFromNow = () => Math.floor(Date.now() / 1000) + TTL_DAYS * 86400;
 
 /** Readings and snapshots carry optional fields (no station reported yet, no RailRadar reason): drop them, don't throw. */
@@ -93,6 +105,7 @@ export function dynamoPollStore(
     },
     async save(id, r) {
       const ttl = ttlFromNow();
+      const fence = fenceCondition(r.epoch);
       // One transaction: the reading, the state (with hysteresis) and the META summary never disagree.
       await ddb.send(
         new TransactWriteCommand({
@@ -118,7 +131,7 @@ export function dynamoPollStore(
               Update: {
                 TableName: table,
                 Key: Keys.journeyMeta(id),
-                ConditionExpression: 'attribute_exists(PK)',
+                ConditionExpression: fence.expr,
                 UpdateExpression:
                   'SET currentState = :s, currentStateAt = :at, updatedAt = :at, pollEveryMin = :p' +
                   (r.meta.lastAlertAt ? ', lastAlertAt = :la' : ''),
@@ -126,6 +139,7 @@ export function dynamoPollStore(
                   ':s': r.snapshot.state,
                   ':at': r.snapshot.at,
                   ':p': r.meta.pollEveryMin ?? null,
+                  ...fence.values,
                   ...(r.meta.lastAlertAt ? { ':la': r.meta.lastAlertAt } : {}),
                 },
               },
@@ -140,16 +154,18 @@ export function dynamoPollStore(
       return {
         state: r.Item.replayState as ReplayState,
         processedMs: (r.Item.replayProcessedMs as number | undefined) ?? null,
+        epoch: (r.Item.replayEpoch as number | undefined) ?? 0,
       };
     },
-    async setReplayProcessed(id, virtualMs) {
+    async setReplayProcessed(id, virtualMs, epoch) {
+      const fence = fenceCondition(epoch);
       await ddb.send(
         new UpdateCommand({
           TableName: table,
           Key: Keys.journeyMeta(id),
-          ConditionExpression: 'attribute_exists(PK)',
+          ConditionExpression: fence.expr,
           UpdateExpression: 'SET replayProcessedMs = :v',
-          ExpressionAttributeValues: { ':v': virtualMs },
+          ExpressionAttributeValues: { ':v': virtualMs, ...fence.values },
         }),
       );
     },

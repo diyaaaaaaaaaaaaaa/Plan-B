@@ -70,3 +70,27 @@ describe('selectCandidates (F2.1)', () => {
     expect(selectCandidates([{ date: D, trains: [] }], from, [])).toEqual([]);
   });
 });
+
+describe('selectCandidates: duplicate listings', () => {
+  it('treats two numbers with identical times as one train and keeps the lower number', () => {
+    const c = selectCandidates(
+      [
+        {
+          date: D,
+          trains: [t('13292', '13:10', 490), t('12392', '13:10', 490), t('12420', '12:55', 515)],
+        },
+      ],
+      at('11:05'),
+      [],
+    );
+    expect(c.map((x) => x.summary.trainNo)).toEqual(['12392', '12420']);
+  });
+  it('does not merge trains that merely depart together', () => {
+    const c = selectCandidates(
+      [{ date: D, trains: [t('1', '13:10', 490), t('2', '13:10', 400)] }],
+      at('11:05'),
+      [],
+    );
+    expect(c).toHaveLength(2);
+  });
+});

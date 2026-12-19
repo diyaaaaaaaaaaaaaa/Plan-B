@@ -85,6 +85,8 @@ interface Opts {
   gateAllows?: number;
   failFares?: boolean;
   noCoach?: boolean;
+  /** 'train:class' pairs whose availability call fails with SEAT_AVAILABILITY_ERROR */
+  seatErrors?: string[];
 }
 
 function fake(o: Opts = {}) {
@@ -129,17 +131,32 @@ function fake(o: Opts = {}) {
           tatkal: false,
           totalFare: n === 'B' ? 500 : 300,
         },
+        {
+          ...src,
+          trainNo: n,
+          from: 'NDLS',
+          to: 'LKO',
+          class: 'CC',
+          className: 'Chair',
+          quota: 'GN',
+          tatkal: false,
+          totalFare: 900,
+        },
       ];
     },
-    getAvailability: async (n: string) => {
-      calls.push(`avail:${n}`);
+    getAvailability: async (n: string, _f: string, _t: string, _d: string, cls: string[]) => {
+      calls.push(`avail:${n}:${cls[0]}`);
+      if (o.seatErrors?.includes(`${n}:${cls[0]}`))
+        throw new Error(
+          'getAvailability failed on every provider: irctcdev 400 SEAT_AVAILABILITY_ERROR: x',
+        );
       return [
         {
           ...src,
           trainNo: n,
           from: 'NDLS',
           to: 'LKO',
-          class: 'SL',
+          class: cls[0],
           quota: 'GN',
           entries: [{ date: D, status: 'AVAILABLE-0042', type: 'AVAILABLE' }],
         },
@@ -255,6 +272,22 @@ describe('buildPlanB (F2.1-F2.3)', () => {
     }
   });
 
+  it('retries once with the next-cheapest class on SEAT_AVAILABILITY_ERROR and shows the class used', async () => {
+    const { p, calls } = await run({ seatErrors: ['B:SL'] });
+    expect(calls.filter((c) => c.startsWith('avail:B'))).toEqual(['avail:B:SL', 'avail:B:CC']);
+    const b = p.options.find((o) => o.trainNo === 'B')!;
+    expect(b.seats[0]).toMatchObject({ class: 'CC' });
+    expect(b.warnings.join(' ')).not.toMatch(/availability/i);
+  });
+
+  it('retries only once, and warns when the second class fails too', async () => {
+    const { p, calls } = await run({ seatErrors: ['B:SL', 'B:CC'] });
+    expect(calls.filter((c) => c.startsWith('avail:B'))).toHaveLength(2);
+    const b = p.options.find((o) => o.trainNo === 'B')!;
+    expect(b.seats).toEqual([]);
+    expect(b.warnings.join(' ')).toMatch(/Seat availability unavailable/);
+  });
+
   it('keeps going with a warning when a call fails', async () => {
     const { p } = await run({ failFares: true });
     expect(p.options).toHaveLength(3);
@@ -280,6 +313,33 @@ describe('buildPlanB (F2.1-F2.3)', () => {
   it('labels replay output', async () => {
     const { p } = await run({}, snapshot(), { recordedDate: D });
     for (const o of p.options) expect(o.warnings.join(' ')).toMatch(/^Replay:|Replay:/);
+  });
+
+  it('replay with snapshots: shows "as recorded" notes instead of the fetched-now warning', async () => {
+    const f = fake();
+    const p = await buildPlanB(
+      {
+        ...f.deps,
+        replayNotes: () => [
+          'Replay: seats as recorded at 09:00 (newest snapshot at or before the replay time).',
+        ],
+      },
+      { journey, snapshot: snapshot(), nowMs: NOW, replay: { recordedDate: D } },
+    );
+    for (const o of p.options) {
+      expect(o.warnings.join(' ')).toMatch(/seats as recorded at 09:00/);
+      expect(o.warnings.join(' ')).not.toMatch(/fetched now/);
+    }
+  });
+
+  it('a failed search for one date does not fail the Plan B', async () => {
+    const f = fake();
+    const data = f.deps.data as unknown as { searchBetween: () => Promise<unknown> };
+    data.searchBetween = async () => {
+      throw new Error('NOT_RECORDED');
+    };
+    const p = await buildPlanB(f.deps, { journey, snapshot: snapshot(), nowMs: NOW });
+    expect(p.options).toEqual([]);
   });
 
   it('returns no options when nothing qualifies', async () => {

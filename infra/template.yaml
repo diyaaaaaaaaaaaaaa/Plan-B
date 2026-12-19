@@ -388,7 +388,7 @@ Resources:
     Properties:
       FunctionName: !Sub fogmode-${Stage}-snapshotter
       CodeUri: ../.build/snapshotter/
-      Handler: handler.handler
+      Handler: snapshot-handler.handler # bundle.mjs names the file after its entry
       Timeout: 180 # up to 10 irctc.dev calls, 7 s apart
       EventInvokeConfig:
         MaximumRetryAttempts: 0

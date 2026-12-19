@@ -138,9 +138,9 @@ export function dynamoStore(
           Key: Keys.journeyMeta(id),
           ConditionExpression: 'attribute_exists(PK)',
           UpdateExpression:
-            'SET #s = :a, updatedAt = :u REMOVE currentState, currentStateAt, lastAlertAt, pollEveryMin, replayProcessedMs',
+            'SET #s = :a, updatedAt = :u ADD replayEpoch :one REMOVE currentState, currentStateAt, lastAlertAt, pollEveryMin, replayProcessedMs',
           ExpressionAttributeNames: { '#s': 'status' },
-          ExpressionAttributeValues: { ':a': 'active', ':u': nowIso },
+          ExpressionAttributeValues: { ':a': 'active', ':u': nowIso, ':one': 1 },
         }),
       );
     },

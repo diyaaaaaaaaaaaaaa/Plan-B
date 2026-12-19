@@ -48,7 +48,17 @@ export function selectCandidates(
   const best = new Map<string, Candidate>();
   for (const c of out.sort((a, b) => a.departureMs - b.departureMs))
     if (!best.has(c.summary.trainNo)) best.set(c.summary.trainNo, c);
-  return [...best.values()]
+  // The search lists some services under two numbers (13292 and 12392: same stops bar one, same times, same 1097 km;
+  // only 12392 has fares or seats). Two trains with identical departure, arrival and duration are one option: keep
+  // the lower number, which is the one the booking system knows.
+  const sameTimes = new Map<string, Candidate>();
+  for (const c of [...best.values()].sort((a, b) =>
+    a.summary.trainNo.localeCompare(b.summary.trainNo),
+  )) {
+    const k = `${c.departureMs}|${c.arrivalMs}`;
+    if (!sameTimes.has(k)) sameTimes.set(k, c);
+  }
+  return [...sameTimes.values()]
     .sort((a, b) => a.arrivalMs - b.arrivalMs || a.summary.trainNo.localeCompare(b.summary.trainNo))
     .slice(0, MAX_CANDIDATES);
 }

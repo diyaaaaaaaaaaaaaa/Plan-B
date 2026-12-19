@@ -158,7 +158,7 @@ async function run(items: Rec[], startMs: number, endMs: number) {
       journey = { ...journey, currentState: r.snapshot.state, currentStateAt: r.snapshot.at };
     },
     setStatus: async () => {},
-    getReplay: async () => ({ state, processedMs: processed }),
+    getReplay: async () => ({ state, processedMs: processed, epoch: 0 }),
     setReplayProcessed: async (_i, ms) => void (processed = ms),
   };
   const base: PollDeps = {

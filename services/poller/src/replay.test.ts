@@ -133,7 +133,7 @@ function setup(j: Journey = JOURNEY, state?: ReplayState) {
       st.journey = { ...st.journey, currentState: r.snapshot.state, currentStateAt: r.snapshot.at };
     },
     setStatus: async (_i, s) => void (st.journey = { ...st.journey, status: s }),
-    getReplay: async () => ({ state: st.replay, processedMs: st.processed }),
+    getReplay: async () => ({ state: st.replay, processedMs: st.processed, epoch: 0 }),
     setReplayProcessed: async (_i, ms) => void (st.processed = ms),
   };
   const base: PollDeps = {
@@ -194,6 +194,35 @@ describe('replayTick', () => {
     expect(t.published.at(-1)!.recipients.map((r) => r.role)).toEqual(['traveller', 'family']);
     expect(t.st.processed).toBe(T('09:30'));
     expect(t.removed).toEqual(['r1']); // finished: runner schedule deleted
+  });
+
+  it('a reset during a tick drops the rest of that tick: nothing more is saved or marked processed', async () => {
+    const t = setup();
+    t.st.replay = applyReplay(t.st.replay, REAL0, { action: 'start' });
+    t.realAt(REAL0 + 6 * 60_000);
+    const realSave = t.base.store.save;
+    let n = 0;
+    t.base.store.save = async (...a) => {
+      if (++n === 3)
+        throw Object.assign(new Error('cancelled'), { name: 'TransactionCanceledException' });
+      return realSave(...a);
+    };
+    const out = await t.tick();
+    expect(out).toEqual({ kind: 'skipped', reason: 'reset' });
+    expect(t.snaps).toHaveLength(2); // steps 1-2 were saved before the reset landed
+    expect(t.st.processed).toBe(T('06:10')); // never advanced past the last fully saved step
+  });
+
+  it("passes the tick's reset epoch to every save and processed marker", async () => {
+    const t = setup();
+    t.st.replay = applyReplay(t.st.replay, REAL0, { action: 'start' });
+    t.realAt(REAL0 + 60_000);
+    const seen: (number | undefined)[] = [];
+    const realSave = t.base.store.save;
+    t.base.store.save = async (i, r) => (seen.push(r.epoch), realSave(i, r));
+    await t.tick();
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((e) => e === 0)).toBe(true);
   });
 
   it('is idempotent: a second tick at the same virtual time evaluates nothing new', async () => {

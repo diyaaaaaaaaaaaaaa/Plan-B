@@ -4,7 +4,7 @@ import { pollJourney, type PollDeps, type PollOutcome } from './poll.js';
 
 export type ReplayOutcome =
   | { kind: 'paused' }
-  | { kind: 'skipped'; reason: 'not-found' | 'inactive' | 'not-replay' | 'no-clock' }
+  | { kind: 'skipped'; reason: 'not-found' | 'inactive' | 'not-replay' | 'no-clock' | 'reset' }
   | { kind: 'replayed'; steps: number; virtualNow: string; last?: PollOutcome };
 
 /**
@@ -48,6 +48,7 @@ export async function replayTick(
   const deps: PollDeps = {
     ...base,
     replayMode: true,
+    replayEpoch: rc.epoch,
     now: () => cur,
     irctc: rp,
     railradar: rp,
@@ -57,13 +58,21 @@ export async function replayTick(
   const steps = dueSteps(rc.state, rc.processedMs, vNow);
   let last: PollOutcome | undefined;
   let done = 0;
-  for (const t of steps) {
-    cur = t;
-    last = await pollJourney(deps, journeyId);
-    if (last.kind === 'error') break; // retry this instant next tick
-    await store.setReplayProcessed(journeyId, t);
-    done++;
-    if (last.kind === 'completed') break;
+  try {
+    for (const t of steps) {
+      cur = t;
+      last = await pollJourney(deps, journeyId);
+      if (last.kind === 'error') break; // retry this instant next tick
+      await store.setReplayProcessed(journeyId, t, rc.epoch);
+      done++;
+      if (last.kind === 'completed') break;
+    }
+  } catch (e) {
+    // A reset (epoch bump) landed while this tick was running: its remaining work belongs to the old run. Drop it.
+    const n = (e as Error).name;
+    if (n !== 'ConditionalCheckFailedException' && n !== 'TransactionCanceledException') throw e;
+    base.log({ event: 'replay_fenced', journeyId, reason: 'reset during tick' });
+    return { kind: 'skipped', reason: 'reset' };
   }
   if (vNow >= rc.state.virtualEndMs && done === steps.length) await base.removeSchedule(journeyId);
   base.log({

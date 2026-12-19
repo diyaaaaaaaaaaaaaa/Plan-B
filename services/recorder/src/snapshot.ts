@@ -52,17 +52,24 @@ export function callsPerSnapshot(nowMs: number, date: string, farePending: numbe
   return 2 + SNAP_TRAINS.length + chartTrains(nowMs, date).length + farePending;
 }
 
-export function cheapestClass(fareBody: unknown): string | undefined {
+/** The train's classes, cheapest first. */
+export function classesByFare(fareBody: unknown): string[] {
   const fares = (fareBody as { fares?: { class?: string; totalFare?: number }[] } | null)?.fares;
   return [...(fares ?? [])]
     .filter((f) => f.class && typeof f.totalFare === 'number')
-    .sort((a, b) => a.totalFare! - b.totalFare!)[0]?.class;
+    .sort((a, b) => a.totalFare! - b.totalFare!)
+    .map((f) => f.class!);
 }
+
+/** irctc.dev answers 400 SEAT_AVAILABILITY_ERROR for some train/class pairs; the next class may work. */
+export const isSeatError = (r: { status: number; body: unknown } | undefined) =>
+  r?.status === 400 && (r.body as { code?: string } | null)?.code === 'SEAT_AVAILABILITY_ERROR';
 
 export interface SnapDeps {
   now(): number;
-  getClass(date: string, trainNo: string): Promise<string | undefined>;
-  setClass(date: string, trainNo: string, cls: string): Promise<void>;
+  /** Classes cheapest first, preferred (last known working) class first after a fallback. */
+  getClasses(date: string, trainNo: string): Promise<string[] | undefined>;
+  setClasses(date: string, trainNo: string, classes: string[]): Promise<void>;
   /** Count one irctc.dev call in the recorder's own counter (QUOTA#irctcdev#<date>, SK COUNT). */
   countCall(date: string): Promise<void>;
   fetchPath(path: string): Promise<{ status: number; body: unknown; ms: number }>;
@@ -82,7 +89,13 @@ export async function runSnapshot(deps: SnapDeps): Promise<{ calls: number; skip
   let calls = 0;
   let lastGated = 0;
 
-  const run = async (kind: SnapKind, path: string, trainNo?: string, gated = true) => {
+  const run = async (
+    kind: SnapKind,
+    path: string,
+    trainNo?: string,
+    gated = true,
+    cls?: string,
+  ) => {
     if (gated && lastGated) {
       const wait = lastGated + SNAP_GAP_MS - deps.now();
       if (wait > 0) await deps.sleep(wait);
@@ -93,15 +106,19 @@ export async function runSnapshot(deps: SnapDeps): Promise<{ calls: number; skip
     const fetchedAt = deps.now();
     try {
       const r = await deps.fetchPath(path);
-      await deps.put(`snapshots/${date}/${stamp}/${kind}${trainNo ? `_${trainNo}` : ''}.json`, {
-        kind,
-        trainNo,
-        path, // no key, no headers
-        fetchedAt: new Date(fetchedAt).toISOString(),
-        status: r.status,
-        ms: r.ms,
-        body: r.body,
-      });
+      await deps.put(
+        `snapshots/${date}/${stamp}/${kind}${trainNo ? `_${trainNo}` : ''}${cls ? `_${cls}` : ''}.json`,
+        {
+          kind,
+          trainNo,
+          class: cls,
+          path, // no key, no headers
+          fetchedAt: new Date(fetchedAt).toISOString(),
+          status: r.status,
+          ms: r.ms,
+          body: r.body,
+        },
+      );
       deps.log({ event: 'snapshot_call', kind, trainNo, status: r.status });
       return r;
     } catch (e) {
@@ -113,21 +130,48 @@ export async function runSnapshot(deps: SnapDeps): Promise<{ calls: number; skip
   await run('board', paths.board());
   await run('search', paths.search(date), undefined, false);
 
-  const classes = new Map<string, string>();
+  const classes = new Map<string, string[]>();
   for (const { trainNo } of SNAP_TRAINS) {
-    let cls = await deps.getClass(date, trainNo);
-    if (!cls) {
+    let list = await deps.getClasses(date, trainNo);
+    if (!list?.length) {
       const r = await run('fare', paths.fare(trainNo), trainNo);
-      cls = r?.status === 200 ? cheapestClass(r.body) : undefined;
-      if (cls) await deps.setClass(date, trainNo, cls);
+      list = r?.status === 200 ? classesByFare(r.body) : [];
+      if (list.length) await deps.setClasses(date, trainNo, list);
     }
-    if (cls) classes.set(trainNo, cls);
+    if (list.length) classes.set(trainNo, list);
     else deps.log({ event: 'snapshot_no_class', trainNo });
   }
-  for (const [trainNo, cls] of classes)
-    await run('availability', paths.availability(trainNo, date, cls), trainNo);
+  // Seats: the cheapest class; if irctc.dev errors on it, one retry with the next-cheapest. Files are per class.
+  const used: Record<string, { tried: string[]; used: string | null }> = {};
+  for (const [trainNo, list] of classes) {
+    const tried: string[] = [];
+    let ok: string | null = null;
+    for (const cls of list.slice(0, 2)) {
+      tried.push(cls);
+      const r = await run(
+        'availability',
+        paths.availability(trainNo, date, cls),
+        trainNo,
+        true,
+        cls,
+      );
+      if (r?.status === 200) {
+        ok = cls;
+        break;
+      }
+      if (!isSeatError(r)) break; // only this specific error is worth a second class
+    }
+    used[trainNo] = { tried, used: ok };
+    if (ok && ok !== list[0])
+      await deps.setClasses(date, trainNo, [ok, ...list.filter((c) => c !== ok)]);
+  }
   for (const trainNo of chartTrains(nowMs, date))
     await run('chart', paths.chart(trainNo, date), trainNo);
-  deps.log({ event: 'snapshot_done', calls });
+  await deps.put(`snapshots/${date}/${stamp}/meta.json`, {
+    at: new Date(nowMs).toISOString(),
+    calls,
+    classes: used,
+  });
+  deps.log({ event: 'snapshot_done', calls, classes: used });
   return { calls };
 }

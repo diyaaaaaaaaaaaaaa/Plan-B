@@ -32,17 +32,17 @@ async function apiKey(): Promise<string> {
 
 const deps: SnapDeps = {
   now: () => Date.now(),
-  async getClass(date, trainNo) {
+  async getClasses(date, trainNo) {
     const r = await ddb.send(
       new GetCommand({ TableName: TABLE, Key: { PK: `SNAPSHOT#${date}`, SK: `CLASS#${trainNo}` } }),
     );
-    return r.Item?.cls as string | undefined;
+    return r.Item?.classes as string[] | undefined;
   },
-  async setClass(date, trainNo, cls) {
+  async setClasses(date, trainNo, classes) {
     await ddb.send(
       new PutCommand({
         TableName: TABLE,
-        Item: { PK: `SNAPSHOT#${date}`, SK: `CLASS#${trainNo}`, cls, ttl: ttl(14) },
+        Item: { PK: `SNAPSHOT#${date}`, SK: `CLASS#${trainNo}`, classes, ttl: ttl(14) },
       }),
     );
   },
