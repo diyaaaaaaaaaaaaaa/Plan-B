@@ -1,5 +1,13 @@
 import {
+  applyReplay,
+  clockOf,
+  initialReplayState,
   istDate,
+  REPLAY_SPEEDS,
+  type ReplayAction,
+  type ReplayState,
+  type ReplaySpeed,
+  type SetReplayResponse,
   type ErrorResponse,
   type FamilyContact,
   type GetJourneyResponse,
@@ -13,11 +21,18 @@ import {
   type Schedule,
   type TrainDataProvider,
 } from '@fogmode/core';
+import { recordingWindow, type RecordingStore } from '@fogmode/providers';
 import { arrivalAt, departureFrom, runsOn, segmentOf } from './schedule.js';
 import { validateCreate } from './validate.js';
 
 export interface Store {
-  putJourney(j: Journey): Promise<void>;
+  /** Replay journeys carry their clock state (written with the journey so the two never disagree). */
+  putJourney(j: Journey, replayState?: ReplayState): Promise<void>;
+  getReplayState(id: string): Promise<ReplayState | undefined>;
+  /** Also keeps Journey.replay.speed in step. */
+  setReplayState(id: string, s: ReplayState, nowIso: string): Promise<void>;
+  /** Clears READING#/STATE#/PLANB# history and the poller's progress; status back to active. NOTIFY# is kept. */
+  resetReplay(id: string, nowIso: string): Promise<void>;
   getJourney(id: string): Promise<Journey | undefined>;
   /** Newest first. */
   listByUser(sub: string): Promise<Journey[]>;
@@ -37,6 +52,7 @@ export interface Monitor {
 export interface Deps {
   store: Store;
   monitor: Monitor;
+  recordings: RecordingStore;
   provider: TrainDataProvider;
   now(): number;
   newId(): string;
@@ -177,7 +193,23 @@ export async function createJourney(req: Req, d: Deps): Promise<Res> {
     createdAt: nowIso,
     updatedAt: nowIso,
   };
-  await d.store.putJourney(journey);
+  let replayState: ReplayState | undefined;
+  if (mode === 'replay' && replay) {
+    let win;
+    try {
+      win = await recordingWindow(d.recordings, [leg1.trainNo, leg2.trainNo], replay.recordedDate);
+    } catch {
+      return err(502, 'Could not read the recordings. Please try again.', 'RECORDINGS_UNAVAILABLE');
+    }
+    if (!win)
+      return err(
+        400,
+        `No recordings of ${leg1.trainNo} on ${replay.recordedDate}, so there is nothing to replay`,
+        'NO_RECORDINGS',
+      );
+    replayState = initialReplayState(replay.speed, win.startMs, win.endMs);
+  }
+  await d.store.putJourney(journey, replayState);
   // Replay journeys are driven by the replay clock (F1.7), not by the live poller.
   if (mode === 'live') {
     try {
@@ -226,7 +258,9 @@ export async function getJourney(req: Req, d: Deps): Promise<Res> {
   const j = await owned(req, d);
   if ('statusCode' in j) return j;
   const { history, planB, notifications } = await d.store.detail(j.id);
+  const rs = j.mode === 'replay' && j.replay ? await d.store.getReplayState(j.id) : undefined;
   return json(200, {
+    ...(rs && j.replay && { replayClock: clockOf(rs, d.now(), j.replay.recordedDate) }),
     journey: j,
     latest: history[0] ?? null,
     history,
@@ -247,6 +281,47 @@ export async function deleteJourney(req: Req, d: Deps): Promise<Res> {
   return { statusCode: 204, body: '' };
 }
 
+/** POST /journeys/{id}/replay: start, pause, reset and/or change speed of a replay journey's virtual clock. */
+export async function setReplay(req: Req, d: Deps): Promise<Res> {
+  const j = await owned(req, d);
+  if ('statusCode' in j) return j;
+  if (j.mode !== 'replay' || !j.replay)
+    return err(400, 'Only replay journeys have a replay clock', 'NOT_REPLAY');
+  let raw: { speed?: unknown; action?: unknown };
+  try {
+    raw = req.body ? JSON.parse(req.body) : {};
+  } catch {
+    return err(400, 'Body is not valid JSON');
+  }
+  const { speed, action } = raw ?? {};
+  if (speed !== undefined && !REPLAY_SPEEDS.includes(speed as ReplaySpeed))
+    return err(400, `speed must be one of ${REPLAY_SPEEDS.join(', ')}`, 'VALIDATION');
+  if (action !== undefined && !['start', 'pause', 'reset'].includes(action as string))
+    return err(400, 'action must be start, pause or reset', 'VALIDATION');
+  if (speed === undefined && action === undefined)
+    return err(400, 'Send an action (start, pause, reset) and/or a speed', 'VALIDATION');
+
+  const state = await d.store.getReplayState(j.id);
+  if (!state) return err(409, 'This replay journey has no clock yet', 'REPLAY_NOT_READY');
+  const now = d.now();
+  const nowIso = new Date(now).toISOString();
+  const next = applyReplay(state, now, {
+    action: action as ReplayAction | undefined,
+    speed: speed as ReplaySpeed | undefined,
+  });
+  if (action === 'reset') await d.store.resetReplay(j.id, nowIso);
+  await d.store.setReplayState(j.id, next, nowIso);
+  try {
+    if (action === 'start') await d.monitor.start(j.id);
+    else if (action === 'pause' || action === 'reset') await d.monitor.stop(j.id);
+  } catch {
+    return err(502, 'Could not update the replay runner. Please try again.', 'MONITOR_FAILED');
+  }
+  return json(200, {
+    replayClock: clockOf(next, now, j.replay.recordedDate),
+  } satisfies SetReplayResponse);
+}
+
 export async function route(req: Req, d: Deps): Promise<Res> {
   switch (req.routeKey) {
     case 'POST /journeys':
@@ -257,6 +332,8 @@ export async function route(req: Req, d: Deps): Promise<Res> {
       return getJourney(req, d);
     case 'DELETE /journeys/{id}':
       return deleteJourney(req, d);
+    case 'POST /journeys/{id}/replay':
+      return setReplay(req, d);
     default:
       return err(404, 'Not found');
   }

@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { istIso, istInstant, parseIrctcTimestamp } from './dates.js';
-import {
-  cadenceMin,
-  journeyFinished,
-  rateExpression,
-  scheduleName,
-} from './polling.js';
+import { cadenceMin, journeyFinished, rateExpression, scheduleName } from './polling.js';
 
 const MIN = 60_000;
 describe('poll cadence', () => {

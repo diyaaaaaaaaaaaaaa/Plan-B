@@ -8,3 +8,4 @@ export * from './composite.js';
 export type * as irctcdevWire from './irctcdev/types.js';
 export type * as railradarWire from './railradar/types.js';
 export * from './aws.js';
+export * from './replay.js';

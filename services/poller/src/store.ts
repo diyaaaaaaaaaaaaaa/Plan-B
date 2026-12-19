@@ -13,12 +13,24 @@ import {
   type HysteresisState,
   type Journey,
   type PlanB,
+  type ReplayState,
 } from '@fogmode/core';
 import type { PollMeta, PollStore } from './poll.js';
 
-const KEYS = ['PK', 'SK', 'GSI1PK', 'GSI1SK', 'ttl', 'pollEveryMin', 'lastAlertAt'];
+const KEYS = [
+  'PK',
+  'SK',
+  'GSI1PK',
+  'GSI1SK',
+  'ttl',
+  'pollEveryMin',
+  'lastAlertAt',
+  'replayState',
+  'replayProcessedMs',
+];
 const TTL_DAYS = 30;
-const ttlFrom = (nowIso: string) => Math.floor(Date.parse(nowIso) / 1000) + TTL_DAYS * 86400;
+// Real clock, not the reading's time: a replay's virtual time is in the past and would expire at once.
+const ttlFromNow = () => Math.floor(Date.now() / 1000) + TTL_DAYS * 86400;
 
 export function dynamoPollStore(
   table: string,
@@ -76,7 +88,7 @@ export function dynamoPollStore(
       };
     },
     async save(id, r) {
-      const ttl = ttlFrom(r.nowIso);
+      const ttl = ttlFromNow();
       // One transaction: the reading, the state (with hysteresis) and the META summary never disagree.
       await ddb.send(
         new TransactWriteCommand({
@@ -115,6 +127,25 @@ export function dynamoPollStore(
               },
             },
           ],
+        }),
+      );
+    },
+    async getReplay(id) {
+      const r = await ddb.send(new GetCommand({ TableName: table, Key: Keys.journeyMeta(id) }));
+      if (!r.Item?.replayState) return undefined;
+      return {
+        state: r.Item.replayState as ReplayState,
+        processedMs: (r.Item.replayProcessedMs as number | undefined) ?? null,
+      };
+    },
+    async setReplayProcessed(id, virtualMs) {
+      await ddb.send(
+        new UpdateCommand({
+          TableName: table,
+          Key: Keys.journeyMeta(id),
+          ConditionExpression: 'attribute_exists(PK)',
+          UpdateExpression: 'SET replayProcessedMs = :v',
+          ExpressionAttributeValues: { ':v': virtualMs },
         }),
       );
     },

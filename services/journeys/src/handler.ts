@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
-import { createAwsProvider } from '@fogmode/providers';
+import { createAwsProvider, s3RecordingStore } from '@fogmode/providers';
 import { route } from './service.js';
 import { dynamoStore } from './store.js';
 
 const table = process.env.TABLE_NAME!;
 const provider = createAwsProvider({ ssmPrefix: process.env.SSM_PREFIX!, table });
 const store = dynamoStore(table);
+const recordings = s3RecordingStore(process.env.BUCKET_NAME!);
 const lambda = new LambdaClient({});
 const POLLER = process.env.POLLER_NAME!;
 // 'Event' = async invoke: returns once Lambda has queued it, so creating a journey is not slowed by the first poll.
@@ -39,7 +40,7 @@ export async function handler(event: HttpEvent) {
       claims: event.requestContext?.authorizer?.jwt?.claims,
       body: event.body,
     },
-    { store, monitor, provider, now: () => Date.now(), newId: () => randomUUID() },
+    { store, monitor, recordings, provider, now: () => Date.now(), newId: () => randomUUID() },
   );
   return { ...res, headers: { 'content-type': 'application/json' } };
 }

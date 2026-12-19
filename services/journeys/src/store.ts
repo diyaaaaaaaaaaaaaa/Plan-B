@@ -5,6 +5,7 @@ import {
   PutCommand,
   QueryCommand,
   UpdateCommand,
+  BatchWriteCommand,
 } from '@aws-sdk/lib-dynamodb';
 import {
   Keys,
@@ -12,12 +13,23 @@ import {
   type Journey,
   type NotifyRecord,
   type PlanB,
+  type ReplayState,
   type RiskSnapshot,
 } from '@fogmode/core';
 import type { Store } from './service.js';
 
 // pollEveryMin/lastAlertAt are the poller's bookkeeping on the META item, not part of the Journey contract.
-const TABLE_KEYS = ['PK', 'SK', 'GSI1PK', 'GSI1SK', 'ttl', 'pollEveryMin', 'lastAlertAt'] as const;
+const TABLE_KEYS = [
+  'PK',
+  'SK',
+  'GSI1PK',
+  'GSI1SK',
+  'ttl',
+  'pollEveryMin',
+  'lastAlertAt',
+  'replayState',
+  'replayProcessedMs',
+] as const;
 const strip = <T>(item: Record<string, unknown>): T => {
   const o = { ...item };
   for (const k of TABLE_KEYS) delete o[k];
@@ -44,7 +56,7 @@ export function dynamoStore(
     ).Items ?? [];
 
   return {
-    async putJourney(j: Journey) {
+    async putJourney(j: Journey, replayState?: ReplayState) {
       await ddb.send(
         new PutCommand({
           TableName: table,
@@ -52,6 +64,7 @@ export function dynamoStore(
             ...Keys.journeyMeta(j.id),
             ...Keys.journeyByUser(j.traveller.userSub, j.createdAt),
             ...j,
+            ...(replayState && { replayState }),
           },
           ConditionExpression: 'attribute_not_exists(PK)',
         }),
@@ -83,6 +96,51 @@ export function dynamoStore(
           ExpressionAttributeNames: { '#s': 'status' },
           ExpressionAttributeValues: { ':s': status, ':u': nowIso },
           ConditionExpression: 'attribute_exists(PK)',
+        }),
+      );
+    },
+    async getReplayState(id) {
+      const r = await ddb.send(new GetCommand({ TableName: table, Key: Keys.journeyMeta(id) }));
+      return r.Item?.replayState as ReplayState | undefined;
+    },
+    async setReplayState(id, state, nowIso) {
+      await ddb.send(
+        new UpdateCommand({
+          TableName: table,
+          Key: Keys.journeyMeta(id),
+          ConditionExpression: 'attribute_exists(PK)',
+          UpdateExpression: 'SET replayState = :s, replay.speed = :v, updatedAt = :u',
+          ExpressionAttributeValues: { ':s': state, ':v': state.speed, ':u': nowIso },
+        }),
+      );
+    },
+    async resetReplay(id, nowIso) {
+      for (const prefix of [SkPrefix.reading, SkPrefix.state, SkPrefix.planB]) {
+        let items = await newest(id, prefix, 1000);
+        while (items.length) {
+          for (let i = 0; i < items.length; i += 25) {
+            await ddb.send(
+              new BatchWriteCommand({
+                RequestItems: {
+                  [table]: items
+                    .slice(i, i + 25)
+                    .map((it) => ({ DeleteRequest: { Key: { PK: it.PK, SK: it.SK } } })),
+                },
+              }),
+            );
+          }
+          items = items.length < 1000 ? [] : await newest(id, prefix, 1000);
+        }
+      }
+      await ddb.send(
+        new UpdateCommand({
+          TableName: table,
+          Key: Keys.journeyMeta(id),
+          ConditionExpression: 'attribute_exists(PK)',
+          UpdateExpression:
+            'SET #s = :a, updatedAt = :u REMOVE currentState, currentStateAt, lastAlertAt, pollEveryMin, replayProcessedMs',
+          ExpressionAttributeNames: { '#s': 'status' },
+          ExpressionAttributeValues: { ':a': 'active', ':u': nowIso },
         }),
       );
     },

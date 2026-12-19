@@ -209,6 +209,7 @@ Resources:
           POLLER_NAME: !Sub fogmode-${Stage}-poller
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - S3ReadPolicy: { BucketName: !Ref Bucket }
         - Statement:
             - Effect: Allow
               Action: ssm:GetParameter
@@ -229,6 +230,9 @@ Resources:
         DeleteJourney:
           Type: HttpApi
           Properties: { ApiId: !Ref Api, Path: '/journeys/{id}', Method: DELETE }
+        SetReplay:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: '/journeys/{id}/replay', Method: POST }
 
   JourneysLogGroup:
     Type: AWS::Logs::LogGroup
@@ -295,6 +299,7 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Table }
         - SNSPublishMessagePolicy: { TopicName: !GetAtt AlertTopic.TopicName }
+        - S3ReadPolicy: { BucketName: !Ref Bucket }
         - Statement:
             - Effect: Allow
               Action: ssm:GetParameter

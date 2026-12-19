@@ -33,3 +33,14 @@
 - **Alerts:** published to SNS `AlertTopic` only when the state differs from the journey's recorded `currentState` (first reading: only if not SAFE), or hourly while LIKELY_MISSED **and a Plan B exists** (brief: "with a fresh Plan B"; Plan B arrives in A4, so reminders start then). Traveller channels = profile preference only (notifiers re-check WhatsApp join + 24 h window); family channels = address present AND that channel's opt-in `verified`.
 - **Bookkeeping on META:** `pollEveryMin`, `lastAlertAt` (stripped from API responses). STATE# items now also carry `hysteresis` so the next poll continues it; READING# items store both legs' raw delay.
 - If no live data at all, the snapshot `source` falls back to `irctcdev` (the primary we tried); the `*_NO_LIVE_DATA` reason is the honest signal.
+
+## F1.7 replay backend (A3)
+- **Virtual time = the original wall-clock of the recorded day**, so recorded timestamps line up. Clock state (`replayState`: speed, virtualStart/End, base, startedReal) lives on the journey META; pure math in `core/replay.ts`. `GET /journeys/{id}` returns `replayClock`; `POST /journeys/{id}/replay` takes `{action: start|pause|reset, speed}`.
+- **Window:** starts at the first recording of leg 1, ends at the last recording of either leg. Creating a replay journey with no recordings of leg 1 on that date is a 400 `NO_RECORDINGS`.
+- **Runner:** `start` creates a 1-minute EventBridge schedule (the minimum). Each tick evaluates every 10 *virtual* minutes between the last evaluated instant and the virtual now (max 40 per tick), each with the recording as it was at that instant, so 60x does not skip a state change. Pause/finish/reset delete the schedule. Progress is `replayProcessedMs` on META (poller-owned); replay deps never change the live cadence.
+- **Journey dates are ignored in replay:** legs are evaluated on `recordedDate` (the journey record may carry any dates).
+- **Reset deletes READING#/STATE#/PLANB# of that replay journey** (user-initiated, replay only) and clears currentState; NOTIFY# is kept (Track B's).
+- **Pre-start inference:** the recorder only starts ~15 min before a train's departure (15128: 11:20), so earlier in a replay there is no recording of it. If the timetable says it has not left its origin yet, the replay reports it `not-started` (inferred, nothing else invented). Without this, leg 2 has "no data" and the engine sits in AT_RISK for hours.
+- **TTL uses the real clock** for READING#/STATE# items (virtual time is in the past and would expire at once).
+- **Data caveat:** there are no 12006 recordings for 2026-12-19 (the recorder was deployed after its run); the first usable replay date is 2026-12-20. 15128 on 12-19 is the cancelled one-off.
+- Alerts from replay carry `mode: 'replay'` and `replay: {recordedDate, virtualNow, speed}`; the snapshot `source` is `replay`.

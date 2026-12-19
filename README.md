@@ -49,6 +49,20 @@ npm run dev -w @fogmode/web          # http://localhost:5173 (allowed by the API
 
 Sign-up needs an SES-verified email while SES is in sandbox. Add the Amplify URL to `CorsOrigins` when hosting.
 
+## Create a live journey (until the journey page exists)
+
+1. Run the web app (`npm run dev -w @fogmode/web`), open http://localhost:5173 and sign in.
+2. Open browser DevTools (F12), then the **Application** tab, then **Local Storage**, then `http://localhost:5173`.
+3. Find the key that looks like `CognitoIdentityServiceProvider.<clientId>.<yourUserId>.idToken` and copy its **value** (a long `eyJ...` string). Use the **idToken**, not `accessToken`. It expires after about an hour; copy it again if you get 401.
+4. Run (your profile needs an email and a mobile number first):
+
+```
+node scripts/create-journey.mjs --token <ID_TOKEN> --date 2026-12-20 --dad-name Papa --dad-phone +91XXXXXXXXXX --dad-email dad@example.com
+```
+
+Polling starts one hour before 12006 leaves Kalka. Follow it with
+`aws logs tail /aws/lambda/fogmode-dev-poller --profile fogmode --region ap-south-1 --follow`.
+
 ## Credits and licences
 
 See [CREDITS.md](CREDITS.md).

@@ -14,6 +14,7 @@ import {
   type Journey,
   type LiveStatus,
   type PlanB,
+  type ReplayState,
   type RiskAssessment,
   type RiskSnapshot,
   type RiskState,
@@ -62,6 +63,9 @@ export interface PollStore {
     },
   ): Promise<void>;
   setStatus(id: string, status: 'completed', nowIso: string): Promise<void>;
+  /** Replay journeys: the clock and how far (virtual ms) the runner has evaluated. */
+  getReplay(id: string): Promise<{ state: ReplayState; processedMs: number | null } | undefined>;
+  setReplayProcessed(id: string, virtualMs: number): Promise<void>;
 }
 
 export interface PollDeps {
@@ -81,6 +85,8 @@ export interface PollDeps {
   newId(): string;
   journeyUrl(id: string): string;
   log(e: Record<string, unknown>): void;
+  /** True only for deps built by the replay runner: they poll replay journeys, live deps poll live ones. */
+  replayMode?: boolean;
 }
 
 export type PollOutcome =
@@ -148,6 +154,12 @@ export function recipientsFor(
   return out;
 }
 
+/** A replay journey's legs ran on the recorded date, whatever dates the journey record carries. */
+export function effective(j: Journey): Journey {
+  const d = j.mode === 'replay' ? j.replay?.recordedDate : undefined;
+  return d ? { ...j, leg1: { ...j.leg1, startDate: d }, leg2: { ...j.leg2, startDate: d } } : j;
+}
+
 const stopOf = (s: Schedule, code: string) => s.stops.find((x) => x.code === code);
 const at = (hhmm: string | undefined, day: number | undefined, startDate: string) =>
   hhmm ? scheduleInstant(startDate, hhmm, day ?? 1) : null;
@@ -160,12 +172,14 @@ export async function pollJourney(deps: PollDeps, journeyId: string): Promise<Po
     await deps.removeSchedule(journeyId);
     return { kind: 'skipped', reason: 'not-found' };
   }
-  const { journey: j, meta } = found;
+  const { journey: stored, meta } = found;
+  const j = effective(stored);
   if (j.status !== 'active') {
     await deps.removeSchedule(journeyId);
     return { kind: 'skipped', reason: 'inactive' };
   }
-  if (j.mode === 'replay') return { kind: 'skipped', reason: 'replay' }; // A3 drives replay journeys
+  if ((j.mode === 'replay') !== Boolean(deps.replayMode))
+    return { kind: 'skipped', reason: 'replay' };
 
   const t = await resolveTimes(deps, j);
   if ('error' in t) return { kind: 'error', message: t.error };
@@ -269,6 +283,14 @@ export async function pollJourney(deps: PollDeps, journeyId: string): Promise<Po
       journeyId: j.id,
       createdAt: nowIso,
       mode: j.mode,
+      ...(j.mode === 'replay' &&
+        j.replay && {
+          replay: {
+            recordedDate: j.replay.recordedDate,
+            virtualNow: nowIso,
+            speed: j.replay.speed,
+          },
+        }),
       previousState: prevState,
       state: assessment.state,
       snapshot,

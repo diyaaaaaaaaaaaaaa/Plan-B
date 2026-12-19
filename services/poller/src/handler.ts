@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { PublishCommand, SNSClient } from '@aws-sdk/client-sns';
-import { createAwsProviders } from '@fogmode/providers';
+import { createAwsProviders, s3RecordingStore } from '@fogmode/providers';
 import { pollJourney, startMonitoring, type PollDeps } from './poll.js';
+import { replayTick } from './replay.js';
 import { schedulerAdapter } from './scheduler.js';
 import { dynamoPollStore } from './store.js';
 
@@ -14,6 +15,7 @@ const env = (k: string): string => {
 const table = env('TABLE_NAME');
 const providers = createAwsProviders({ ssmPrefix: env('SSM_PREFIX'), table });
 const sns = new SNSClient({});
+const recordings = s3RecordingStore(env('BUCKET_NAME'));
 const scheduler = schedulerAdapter({
   group: env('SCHEDULE_GROUP'),
   targetArn: env('POLLER_ARN'),
@@ -53,21 +55,22 @@ interface PollerEvent {
 
 export async function handler(event: PollerEvent) {
   if (!event?.journeyId) throw new Error('journeyId required');
+  const id = event.journeyId;
   if (event.action === 'stop') {
-    await deps.removeSchedule(event.journeyId);
+    await deps.removeSchedule(id);
     return { kind: 'stopped' };
   }
-  const out =
-    event.action === 'start'
-      ? await startMonitoring(deps, event.journeyId)
-      : await pollJourney(deps, event.journeyId);
-  console.log(
-    JSON.stringify({
-      event: 'poll_outcome',
-      journeyId: event.journeyId,
-      action: event.action,
-      ...out,
-    }),
-  );
+  const found = await deps.store.getJourney(id);
+  let out: unknown;
+  if (found?.journey.mode === 'replay') {
+    // Replay journeys: 'start' (from POST /replay) only needs the 1-minute runner; every tick does the work.
+    if (event.action === 'start') {
+      await deps.upsertSchedule(id, { rateMin: 1, endMs: Date.now() + 12 * 3_600_000 });
+    }
+    out = await replayTick(deps, recordings, id);
+  } else {
+    out = event.action === 'start' ? await startMonitoring(deps, id) : await pollJourney(deps, id);
+  }
+  console.log(JSON.stringify({ event: 'poll_outcome', journeyId: id, action: event.action, out }));
   return out;
 }

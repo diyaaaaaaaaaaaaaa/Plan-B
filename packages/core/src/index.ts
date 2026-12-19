@@ -4,3 +4,4 @@ export * from './risk.js';
 export * from './phone.js';
 export * from './contracts.js';
 export * from './polling.js';
+export * from './replay.js';

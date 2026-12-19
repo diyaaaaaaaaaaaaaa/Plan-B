@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { IrctcDevProvider, RailRadarProvider } from '@fogmode/providers';
-import type { Journey, RiskSnapshot, Schedule, TrainDataProvider } from '@fogmode/core';
+import type {
+  Journey,
+  ReplayState,
+  RiskSnapshot,
+  Schedule,
+  TrainDataProvider,
+} from '@fogmode/core';
 import { describe, expect, it } from 'vitest';
 import { route, type Deps, type Req, type Store } from './service.js';
 import { validateCreate } from './validate.js';
@@ -35,9 +41,21 @@ function providerOf(map: Record<string, Schedule | Error>): TrainDataProvider {
 
 function memStore() {
   const m = new Map<string, Journey>();
+  const replayStates = new Map<string, ReplayState>();
+  const resets: string[] = [];
   const detail = new Map<string, { history: RiskSnapshot[] }>();
   const store: Store = {
-    putJourney: async (j) => void m.set(j.id, j),
+    putJourney: async (j, rs) => {
+      m.set(j.id, j);
+      if (rs) replayStates.set(j.id, rs);
+    },
+    getReplayState: async (id) => replayStates.get(id),
+    setReplayState: async (id, st) => {
+      replayStates.set(id, st);
+      const j = m.get(id)!;
+      m.set(id, { ...j, replay: { ...j.replay!, speed: st.speed } });
+    },
+    resetReplay: async (id) => void resets.push(id),
     getJourney: async (id) => m.get(id),
     listByUser: async (sub) => [...m.values()].filter((j) => j.traveller.userSub === sub).reverse(),
     setStatus: async (id, status) => void (m.get(id)!.status = status),
@@ -47,7 +65,7 @@ function memStore() {
       notifications: [],
     }),
   };
-  return { m, store, detail };
+  return { m, store, detail, replayStates, resets };
 }
 
 const NOW = Date.parse('2026-12-19T10:00:00+05:30');
@@ -57,6 +75,18 @@ function deps(over: Partial<Deps> = {}, map: Record<string, Schedule | Error> = 
   const monitorCalls: string[] = [];
   const d: Deps = {
     store: s.store,
+    recordings: {
+      list: async (t, dt) =>
+        t === '12006' || t === '15128'
+          ? [
+              { key: `recordings/${t}/${dt}/a.json`, atMs: Date.parse(`${dt}T00:30:00Z`) },
+              { key: `recordings/${t}/${dt}/b.json`, atMs: Date.parse(`${dt}T05:30:00Z`) },
+            ]
+          : [],
+      get: async () => {
+        throw new Error('not used');
+      },
+    },
     monitor: {
       start: async (id) => void monitorCalls.push(`start ${id}`),
       stop: async (id) => void monitorCalls.push(`stop ${id}`),
@@ -402,5 +432,101 @@ describe('list / get / delete', () => {
       (await route({ routeKey: 'PATCH /journeys', claims: claims(), body: undefined }, t.d))
         .statusCode,
     ).toBe(404);
+  });
+});
+
+describe('replay journeys and POST /journeys/{id}/replay', () => {
+  const REPLAY = {
+    ...GOOD,
+    mode: 'replay',
+    replay: { recordedDate: '2026-12-19', speed: 10 },
+  };
+  const call = (routeKey: string, sub: string, id: string, b?: unknown): Req => ({
+    routeKey,
+    pathId: id,
+    claims: claims(sub),
+    body: b === undefined ? undefined : JSON.stringify(b),
+  });
+  async function made() {
+    const t = deps();
+    const j: Journey = body(await route(create(REPLAY), t.d)).journey;
+    return { t, j };
+  }
+
+  it('creation stores a paused clock spanning the recordings, and does not start the poller', async () => {
+    const { t, j } = await made();
+    const s = t.replayStates.get(j.id)!;
+    expect(s).toMatchObject({
+      speed: 10,
+      virtualStartMs: Date.parse('2026-12-19T00:30:00Z'),
+      virtualEndMs: Date.parse('2026-12-19T05:30:00Z'),
+      startedRealMs: null,
+    });
+    expect(t.monitorCalls).toEqual([]);
+    const g = body(await route(call('GET /journeys/{id}', 'u1', j.id), t.d));
+    expect(g.replayClock).toMatchObject({
+      recordedDate: '2026-12-19',
+      speed: 10,
+      running: false,
+      finished: false,
+      virtualNow: '2026-12-19T06:00:00.000+05:30',
+    });
+  });
+
+  it('refuses to create a replay with no recordings of the first train', async () => {
+    const t = deps({
+      recordings: {
+        list: async () => [],
+        get: async () => {
+          throw new Error('x');
+        },
+      },
+    });
+    const r = await route(create(REPLAY), t.d);
+    expect(r.statusCode).toBe(400);
+    expect(body(r).code).toBe('NO_RECORDINGS');
+    expect(t.m.size).toBe(0);
+  });
+
+  it('start runs the clock and starts the runner; pause stops both', async () => {
+    const { t, j } = await made();
+    const r = await route(call('POST /journeys/{id}/replay', 'u1', j.id, { action: 'start' }), t.d);
+    expect(r.statusCode).toBe(200);
+    expect(body(r).replayClock).toMatchObject({ running: true, speed: 10 });
+    expect(t.monitorCalls).toEqual([`start ${j.id}`]);
+    const p = await route(call('POST /journeys/{id}/replay', 'u1', j.id, { action: 'pause' }), t.d);
+    expect(body(p).replayClock.running).toBe(false);
+    expect(t.monitorCalls).toEqual([`start ${j.id}`, `stop ${j.id}`]);
+  });
+
+  it('speed can change alone; reset clears history and stops the runner', async () => {
+    const { t, j } = await made();
+    const sp = await route(call('POST /journeys/{id}/replay', 'u1', j.id, { speed: 60 }), t.d);
+    expect(body(sp).replayClock.speed).toBe(60);
+    expect(t.m.get(j.id)!.replay!.speed).toBe(60);
+    const rs = await route(
+      call('POST /journeys/{id}/replay', 'u1', j.id, { action: 'reset' }),
+      t.d,
+    );
+    expect(body(rs).replayClock).toMatchObject({
+      running: false,
+      virtualNow: '2026-12-19T06:00:00.000+05:30',
+    });
+    expect(t.resets).toEqual([j.id]);
+    expect(t.monitorCalls).toEqual([`stop ${j.id}`]);
+  });
+
+  it('validates input, ownership and mode', async () => {
+    const { t, j } = await made();
+    const post = (sub: string, b: unknown, id = j.id) =>
+      route(call('POST /journeys/{id}/replay', sub, id, b), t.d);
+    expect((await post('u1', { speed: 5 })).statusCode).toBe(400);
+    expect((await post('u1', { action: 'rewind' })).statusCode).toBe(400);
+    expect((await post('u1', {})).statusCode).toBe(400);
+    expect((await post('u2', { action: 'start' })).statusCode).toBe(404);
+    const live: Journey = body(await route(create(GOOD), t.d)).journey;
+    const r = await post('u1', { action: 'start' }, live.id);
+    expect(r.statusCode).toBe(400);
+    expect(body(r).code).toBe('NOT_REPLAY');
   });
 });
