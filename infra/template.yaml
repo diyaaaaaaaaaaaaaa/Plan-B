@@ -382,6 +382,49 @@ Resources:
             RetryPolicy:
               MaximumRetryAttempts: 0
 
+  # Plan B corridor snapshots (irctc.dev board/search/fare/availability/chart), 2026-12-20 only. Live status stays with the recorder.
+  SnapshotterFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub fogmode-${Stage}-snapshotter
+      CodeUri: ../.build/snapshotter/
+      Handler: handler.handler
+      Timeout: 180 # up to 10 irctc.dev calls, 7 s apart
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - S3WritePolicy: { BucketName: !Ref Bucket }
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/*
+      Events:
+        Half:
+          Type: ScheduleV2
+          Properties:
+            Name: !Sub fogmode-${Stage}-snapshot-half
+            ScheduleExpression: cron(0,30 1-21 20 12 ? 2026)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            State: !If [RecorderOn, ENABLED, DISABLED]
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+        Last:
+          Type: ScheduleV2
+          Properties:
+            Name: !Sub fogmode-${Stage}-snapshot-last
+            ScheduleExpression: cron(0 22 20 12 ? 2026)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            State: !If [RecorderOn, ENABLED, DISABLED]
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+
+  SnapshotterLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/fogmode-${Stage}-snapshotter
+      RetentionInDays: 14
+
   RecorderLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:

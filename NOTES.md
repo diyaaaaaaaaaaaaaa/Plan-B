@@ -75,3 +75,10 @@
 - **IRCTC link:** IRCTC has no public deep link, so `bookUrl` is the search page.
 - **Leg 1 cancelled:** options assume the traveller reaches the interchange another way, and say so.
 - **Deploy:** adds `PlanbFunction` and a poller `lambda:InvokeFunction` permission, built from the name so there is no dependency cycle. The poller timeout is now 120 s.
+
+## Plan B corridor snapshots (2026-12-20)
+
+- `SnapshotterFunction` (code in `services/recorder/src/snapshot*.ts`, bundled as `snapshotter`) records the raw irctc.dev inputs of a Plan B to S3 `snapshots/<date>/<UTC stamp>/<kind>[_<train>].json`. The `path` is stored, never the key or headers. Live status stays with the recorder, which is unchanged.
+- **Schedule:** every 30 min, 01:00 → 22:00 IST on 2026-12-20 only (`cron(0,30 1-21 20 12 ? 2026)` + `cron(0 22 …)`; 43 runs). The handler also refuses to run outside 00:00–22:05 that day.
+- **Per snapshot:** board NDLS (8 h) + search NDLS→LKO + availability for each of 12420/12392/12230/12430 (cheapest class per train, from that day's fare) + chart-vacant for trains within 5 h before to 30 min after their NDLS departure. The first run of the day also fetches the 4 fares (class=all) and keeps the cheapest class in `SNAPSHOT#<date>/CLASS#<train>`.
+- **Pacing and counting:** gated calls are 7 s apart (under 10/min; search is not gated). Every call increments the recorder's own counter `QUOTA#irctcdev#<date>` SK `COUNT`, not the app's `APP` counter. Failed or non-200 responses are recorded as they are.
