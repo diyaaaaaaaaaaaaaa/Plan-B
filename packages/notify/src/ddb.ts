@@ -27,7 +27,8 @@ export function ddbNotifyStore(ddb: DynamoDBDocumentClient, table: string, apiUr
       await ddb.send(
         new PutCommand({
           TableName: table,
-          Item: { ...k, ...rec, ttl: Math.floor(Date.now() / 1000) + 30 * 86_400 },
+          // The journeys API reads NOTIFY# items as { record } (services/journeys/src/store.ts).
+          Item: { ...k, record: rec, ttl: Math.floor(Date.now() / 1000) + 30 * 86_400 },
         }),
       );
     },
