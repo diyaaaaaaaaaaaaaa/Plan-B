@@ -86,6 +86,7 @@ function setup(opts: {
   irctc?: Record<string, LiveStatus | Error>;
   rr?: Record<string, LiveStatus | Error>;
   planB?: PlanB | null;
+  buildPlanB?: PollDeps['buildPlanB'];
   hyst?: HysteresisState;
   prior?: { at: number; delayMinutes: number }[];
   now: string;
@@ -154,6 +155,7 @@ function setup(opts: {
     newId: () => `e${++id}`,
     journeyUrl: (jid) => `https://app.test/journeys/${jid}`,
     log: () => {},
+    ...(opts.buildPlanB && { buildPlanB: opts.buildPlanB }),
   };
   return {
     deps,
@@ -247,6 +249,108 @@ describe('pollJourney: normal path', () => {
     const out = await pollJourney(t.deps, 'j1');
     expect(out).toMatchObject({ state: 'LIKELY_MISSED', alert: 'STATE_CHANGE' });
     expect(t.published[0]!.previousState).toBeNull();
+  });
+});
+
+describe('pollJourney: Plan B on alert (F2.1)', () => {
+  const FRESH = {
+    generatedAt: 'fresh',
+    trigger: { state: 'CANCELLED', at: 'x' },
+    options: [],
+  } as unknown as PlanB;
+  const OLD = {
+    generatedAt: 'old',
+    trigger: { state: 'LIKELY_MISSED', at: 'x' },
+    options: [],
+  } as unknown as PlanB;
+  const cancelled = {
+    '12006': live('12006', { delayMinutes: 0, lastReportedAt: iso('07:58') }),
+    '15128': live('15128', { runStatus: 'cancelled', delayMinutes: null }),
+  };
+  const base = {
+    now: '08:00',
+    journey: { ...JOURNEY, currentState: 'SAFE' as const },
+    irctc: cancelled,
+  };
+
+  it('builds a fresh Plan B for a CANCELLED alert and attaches it', async () => {
+    const calls: unknown[] = [];
+    const t = setup({ ...base, planB: OLD, buildPlanB: async (i) => (calls.push(i), FRESH) });
+    await pollJourney(t.deps, 'j1');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ journeyId: 'j1' });
+    expect(calls[0]).not.toHaveProperty('replay');
+    expect(t.published[0]!.planB).toBe(FRESH);
+  });
+
+  it('falls back to the stored Plan B when the build fails, and still alerts', async () => {
+    const t = setup({
+      ...base,
+      planB: OLD,
+      buildPlanB: async () => Promise.reject(new Error('boom')),
+    });
+    await pollJourney(t.deps, 'j1');
+    expect(t.published).toHaveLength(1);
+    expect(t.published[0]!.planB).toBe(OLD);
+  });
+
+  it('alerts without a Plan B when the build fails and none is stored', async () => {
+    const t = setup({ ...base, buildPlanB: async () => null });
+    await pollJourney(t.deps, 'j1');
+    expect(t.published[0]!.planB).toBeUndefined();
+  });
+
+  it('does not build when there is no alert', async () => {
+    let n = 0;
+    const t = setup({
+      now: '08:00',
+      irctc: {
+        '12006': live('12006', { delayMinutes: 0, lastReportedAt: iso('07:58') }),
+        '15128': live('15128', { runStatus: 'not-started', delayMinutes: null }),
+      },
+      buildPlanB: async () => (n++, FRESH),
+    });
+    await pollJourney(t.deps, 'j1');
+    expect(n).toBe(0);
+  });
+
+  it('does not build for AT_RISK (no Plan B until the connection is lost)', async () => {
+    let n = 0;
+    const late = {
+      '12006': live('12006', { delayMinutes: 40, lastReportedAt: iso('09:04') }),
+      '15128': live('15128', { runStatus: 'not-started', delayMinutes: null }),
+    };
+    const t = setup({
+      now: '09:05',
+      journey: { ...JOURNEY, currentState: 'SAFE' },
+      hyst: { state: 'SAFE', pending: { state: 'AT_RISK', count: 1 } } as HysteresisState,
+      prior: [
+        { at: T('08:50'), delayMinutes: 40 },
+        { at: T('08:55'), delayMinutes: 40 },
+      ],
+      irctc: late,
+      buildPlanB: async () => (n++, FRESH),
+    });
+    const out = await pollJourney(t.deps, 'j1');
+    expect(out).toMatchObject({ state: 'AT_RISK', alert: 'STATE_CHANGE' });
+    expect(n).toBe(0);
+  });
+
+  it('passes the recorded day and virtual now for replay journeys', async () => {
+    const calls: { replay?: { recordedDate: string; virtualNowMs: number } }[] = [];
+    const t = setup({
+      ...base,
+      journey: {
+        ...JOURNEY,
+        mode: 'replay',
+        currentState: 'SAFE',
+        replay: { recordedDate: '2026-12-19', speed: 1 },
+      } as Journey,
+      buildPlanB: async (i) => (calls.push(i), FRESH),
+    });
+    t.deps.replayMode = true;
+    await pollJourney(t.deps, 'j1');
+    expect(calls[0]!.replay).toEqual({ recordedDate: '2026-12-19', virtualNowMs: T('08:00') });
   });
 });
 

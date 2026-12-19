@@ -1,0 +1,312 @@
+import {
+  deriveStartDate,
+  istIso,
+  rankOrder,
+  scoreCandidates,
+  type Availability,
+  type Fare,
+  type FareInfo,
+  type Journey,
+  type LiveStatus,
+  type PlanB,
+  type PlanBOption,
+  type RiskSnapshot,
+  type Schedule,
+  type ScoreInput,
+  type SeatInfo,
+  type StationBoardEntry,
+  type TrainDataProvider,
+  type VacantBerths,
+} from '@fogmode/core';
+import { selectCandidates, searchDates, type Candidate } from './candidates.js';
+
+const MIN = 60_000;
+/** The chart is prepared a few hours before departure; asking earlier only costs a call. */
+const CHART_WINDOW_H = 5;
+export const BOOK_URL = 'https://www.irctc.co.in/nget/train-search'; // IRCTC has no public deep link; we only link out
+
+export interface BuildInput {
+  journey: Journey;
+  /** The assessment that triggered the Plan B (leg 1 projected arrival and uncertainty come from here). */
+  snapshot: RiskSnapshot;
+  /** Real now, or the replay's virtual now. */
+  nowMs: number;
+  replay?: { recordedDate: string };
+}
+
+export interface BuildDeps {
+  /** Search, schedule, seats, fares, board, chart, coach (default routing, cached, quota-guarded). */
+  data: TrainDataProvider;
+  /** Where each candidate's own current delay comes from (irctc.dev live, or the replay). */
+  live: TrainDataProvider;
+  /** Gate for irctc.dev's 10-per-minute endpoints. false = skip the call. */
+  gate: { acquire(): Promise<boolean> };
+  log(e: Record<string, unknown>): void;
+}
+
+const hhmm = (iso: string) =>
+  new Date(iso).toLocaleTimeString('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+
+interface Work {
+  c: Candidate;
+  schedule?: Schedule;
+  startDate?: string;
+  live?: LiveStatus;
+  delayMin: number;
+  fares: Fare[];
+  seats: Availability[];
+  vacant?: VacantBerths | null;
+  warnings: string[];
+}
+
+async function attempt<T>(w: Work, what: string, fn: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await fn();
+  } catch (e) {
+    w.warnings.push(`${what} unavailable (${(e as Error).message.slice(0, 80)})`);
+    return undefined;
+  }
+}
+
+export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<PlanB> {
+  const { journey: j, snapshot: s, nowMs } = input;
+  const dest = j.leg2.to;
+  const leg1Arr = Date.parse(s.leg1.projected);
+  const earliestDep = leg1Arr + j.minTransferMin * MIN;
+
+  // ---- F2.1 candidates ----
+  const found = await Promise.all(
+    searchDates(earliestDep).map(async (date) => ({
+      date,
+      trains: await deps.data.searchBetween(j.interchange, dest, date, { critical: true }),
+    })),
+  );
+  const cands = selectCandidates(found, earliestDep, [j.leg1.trainNo, j.leg2.trainNo]);
+
+  const work: Work[] = cands.map((c) => ({ c, delayMin: 0, fares: [], seats: [], warnings: [] }));
+  const global: string[] = [];
+  if (
+    s.state === 'CANCELLED' &&
+    s.reasons.some((r) => r.code === 'LEG1_CANCELLED' || r.code === 'LEG1_SHORT_TERMINATED')
+  )
+    global.push(
+      `${j.leg1.trainNo} is cancelled or short of ${j.interchange}: these options assume you reach ${j.interchange} another way.`,
+    );
+  if (input.replay)
+    global.push(
+      'Replay: seats, fares and platforms are fetched now, not as they were on the replayed day.',
+    );
+
+  // ---- F2.2 enrichment: schedule + own live delay (no 10/min limit) ----
+  await Promise.all(
+    work.map(async (w) => {
+      w.schedule = await attempt(w, 'Timetable', () => deps.data.getSchedule(w.c.summary.trainNo));
+      const stop = w.schedule?.stops.find((x) => x.code === j.interchange);
+      if (stop) w.startDate = deriveStartDate(w.c.date, stop.departureDay ?? 1);
+      if (w.startDate) {
+        w.live = await attempt(w, 'Live status', () =>
+          deps.live.getLiveStatus(w.c.summary.trainNo, w.startDate!),
+        );
+      }
+      if (w.live && w.live.runStatus !== 'cancelled') w.delayMin = w.live.delayMinutes ?? 0;
+      if (!w.live) w.warnings.push('No live delay data: shown on time, which may not be true.');
+    }),
+  );
+  // A cancelled train is not an option.
+  const live = work.filter((w) => w.live?.runStatus !== 'cancelled');
+
+  // ---- irctc.dev 10/min endpoints, in priority order, each gated ----
+  let board: StationBoardEntry[] | undefined;
+  if (await deps.gate.acquire()) {
+    try {
+      board = await deps.data.getStationBoard(j.interchange, { hours: 8 });
+    } catch (e) {
+      global.push(`Platform info unavailable (${(e as Error).message.slice(0, 60)}).`);
+    }
+  } else global.push('Platform info skipped (rate limit).');
+
+  for (const w of live) {
+    if (!(await deps.gate.acquire())) {
+      w.warnings.push('Fare not fetched (rate limit).');
+      continue;
+    }
+    w.fares =
+      (await attempt(w, 'Fare', () =>
+        deps.data.getFare(w.c.summary.trainNo, j.interchange, dest, []),
+      )) ?? [];
+  }
+  const cheapestClass = (w: Work) =>
+    [...w.fares].sort((a, b) => a.totalFare - b.totalFare)[0]?.class;
+  for (const w of live) {
+    const cls = cheapestClass(w);
+    if (!cls) continue;
+    if (!(await deps.gate.acquire())) {
+      w.warnings.push('Seat availability not fetched (rate limit).');
+      continue;
+    }
+    w.seats =
+      (await attempt(w, 'Seat availability', () =>
+        deps.data.getAvailability(w.c.summary.trainNo, j.interchange, dest, w.c.date, [cls]),
+      )) ?? [];
+  }
+  for (const w of live) {
+    if (w.c.departureMs + w.delayMin * MIN - nowMs > CHART_WINDOW_H * 3_600_000) continue;
+    if (!(await deps.gate.acquire())) continue;
+    w.vacant = await attempt(w, 'Chart', () =>
+      deps.data.getVacantBerths(w.c.summary.trainNo, w.c.date, j.interchange, dest),
+    );
+  }
+
+  // ---- F2.3 score and rank ----
+  const seatStatuses = (w: Work) =>
+    w.seats.flatMap((a) => {
+      const e = a.entries.find((x) => x.date === w.c.date) ?? a.entries[0];
+      return e ? [e.status] : [];
+    });
+  const inputs: ScoreInput[] = live.map((w) => {
+    const depProj = w.c.departureMs + w.delayMin * MIN;
+    const fare = w.fares.length ? Math.min(...w.fares.map((f) => f.totalFare)) : null;
+    return {
+      trainNo: w.c.summary.trainNo,
+      arrivalMs: w.c.arrivalMs + w.delayMin * MIN,
+      slackMin: (depProj - leg1Arr) / MIN - j.minTransferMin - s.uncertaintyMin.leg1,
+      fare,
+      seatStatuses: seatStatuses(w),
+    };
+  });
+  const scores = scoreCandidates(inputs);
+  const ranked = rankOrder(
+    live.map((w) => ({
+      w,
+      trainNo: w.c.summary.trainNo,
+      arrivalMs: w.c.arrivalMs + w.delayMin * MIN,
+      score: scores.get(w.c.summary.trainNo)!,
+    })),
+  );
+
+  // coach layout: RailRadar (tight budget), only for the three best, failures just omit it
+  const top = ranked.slice(0, 3);
+  const coach = new Map<string, Awaited<ReturnType<TrainDataProvider['getCoachPosition']>>>();
+  await Promise.all(
+    top.map(async ({ w }) => {
+      try {
+        coach.set(
+          w.c.summary.trainNo,
+          await deps.data.getCoachPosition(w.c.summary.trainNo, j.interchange),
+        );
+      } catch {
+        /* optional */
+      }
+    }),
+  );
+
+  const options: PlanBOption[] = ranked.map(({ w, score }, i) => {
+    const sm = w.c.summary;
+    const depSched = w.c.departureMs;
+    const arrSched = w.c.arrivalMs;
+    const seats: SeatInfo[] = w.seats.flatMap((a) => {
+      const e = a.entries.find((x) => x.date === w.c.date) ?? a.entries[0];
+      return e
+        ? [
+            {
+              source: a.source,
+              observedAt: a.observedAt,
+              class: a.class,
+              status: e.status,
+              type: e.type,
+            },
+          ]
+        : [];
+    });
+    const fares: FareInfo[] = w.fares.map((f) => ({
+      source: f.source,
+      observedAt: f.observedAt,
+      class: f.class,
+      totalFare: f.totalFare,
+      tatkal: f.tatkal,
+    }));
+    const row = board?.find((b) => b.trainNo === sm.trainNo);
+    const stopsList = (() => {
+      const st = w.schedule?.stops ?? [];
+      const a = st.find((x) => x.code === j.interchange);
+      const b = st.find((x) => x.code === dest);
+      return a && b && a.sequence < b.sequence
+        ? st
+            .filter((x) => x.sequence >= a.sequence && x.sequence <= b.sequence)
+            .map((x) => ({ code: x.code, name: x.name }))
+        : [];
+    })();
+    const cp = coach.get(sm.trainNo);
+    const why: string[] = [];
+    if (i === 0 || score.arrival === 1)
+      why.push(
+        `Arrives ${hhmm(istIso(arrSched + w.delayMin * MIN))} at ${dest}${w.delayMin ? ` (${w.delayMin} min late)` : ''}`,
+      );
+    else why.push(`Arrives ${hhmm(istIso(arrSched + w.delayMin * MIN))} at ${dest}`);
+    const best = seats[0];
+    if (best) why.push(`${best.class}: ${best.status}`);
+    if (fares.length) why.push(`From Rs ${Math.min(...fares.map((f) => f.totalFare))}`);
+    const slack = Math.round((depSched + w.delayMin * MIN - leg1Arr) / MIN - j.minTransferMin);
+    why.push(
+      `${slack} min spare after the minimum ${j.minTransferMin} min to change at ${j.interchange}`,
+    );
+    const warnings = [...w.warnings];
+    if (!seats.length && !warnings.some((x) => /availab/i.test(x)))
+      warnings.push('No seat information.');
+    return {
+      rank: i + 1,
+      trainNo: sm.trainNo,
+      trainName: sm.name,
+      boardAt: j.interchange,
+      alightAt: dest,
+      departure: {
+        scheduled: istIso(depSched),
+        projected: istIso(depSched + w.delayMin * MIN),
+        delayMin: w.delayMin,
+        source: w.live?.source ?? sm.source,
+        observedAt: w.live?.observedAt ?? sm.observedAt,
+      },
+      arrival: { scheduled: istIso(arrSched), projected: istIso(arrSched + w.delayMin * MIN) },
+      durationMin: sm.durationMin,
+      seats,
+      ...(w.vacant && {
+        vacantBerths: {
+          total: w.vacant.total,
+          byClass: w.vacant.byClass,
+          phase: w.vacant.phase,
+          source: w.vacant.source,
+          observedAt: w.vacant.observedAt,
+        },
+      }),
+      fares,
+      ...(row?.platform && {
+        platform: {
+          number: row.platform,
+          tentative: true as const,
+          source: row.source,
+          observedAt: row.observedAt,
+        },
+      }),
+      ...(cp && {
+        coach: {
+          formation: cp.formation,
+          platform: cp.platform,
+          source: cp.source,
+          observedAt: cp.observedAt,
+        },
+      }),
+      stops: stopsList,
+      bookUrl: BOOK_URL,
+      score,
+      why,
+      warnings: [...new Set([...global, ...warnings])],
+    };
+  });
+
+  return { generatedAt: istIso(nowMs), trigger: { state: s.state, at: s.at }, options };
+}

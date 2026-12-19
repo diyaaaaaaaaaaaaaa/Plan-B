@@ -64,3 +64,14 @@
 - B2: NOTIFY# keys use the alert's `createdAt`, so an SNS redelivery finds the record and sends nothing. The email notifier skips a recipient whose email is off but WhatsApp is wanted; the WhatsApp notifier emails them only if WhatsApp doesn't deliver, so there are no duplicates and no silent drops.
 - B2: email opt-out links carry a random `OPTOUT#<token>` (TTL 60 days): no signing secret to manage. Traveller → `emailAlerts=false`; family → `familyContact.emailOptedOut=true`.
 - B2: Twilio's 1 message / 3 s limit is enforced across Lambdas with a conditional update on `RATE#twilio-whatsapp`.
+
+## A4 — Plan B builder (F2.1–F2.3)
+
+- **Where:** `services/planb` (Lambda `fogmode-<stage>-planb`), scoring in `packages/core/src/planb.ts`. The poller invokes it synchronously (`RequestResponse`) when an alert is due and the state is LIKELY_MISSED or CANCELLED (including hourly reminders). The result is stored as `PLANB#<at>` and attached to the `AlertEvent`. If the build fails the alert falls back to the stored Plan B, or goes out without one.
+- **Candidates:** irctc.dev search interchange→destination (today, plus tomorrow when the 12 h window crosses midnight). Keep trains departing ≥ leg 1 projected arrival + transfer, within 12 h, the best 5 by scheduled arrival. The journey's own two trains are excluded. The `runningDays` filter is skipped: the search already returns only trains that run that date.
+- **Enrichment:** each candidate's own delay comes from irctc.dev live (replay: from recordings). Cancelled candidates are dropped. Board (platform, tentative), fare, availability (cheapest class) and chart-vacant (only within 5 h of departure) go through a 10/min sliding-window limiter with a 45 s budget; a call that would wait past that is skipped and shown as a warning. RailRadar is used only for the coach layout of the top 3, and a failure just omits it. Schedule and coach are cached by the providers.
+- **Score (deterministic):** arrival 0.5, seat likelihood 0.25, transfer slack 0.15, fare 0.1. Unknown seats score 0.3, unknown fare 0.5. The breakdown is stored on each option. Ties go to the earlier arrival, then the train number.
+- **Replay:** seats, fares and platforms are fetched live now, not as they were on the replayed day. Every option says so in `warnings`.
+- **IRCTC link:** IRCTC has no public deep link, so `bookUrl` is the search page.
+- **Leg 1 cancelled:** options assume the traveller reaches the interchange another way, and say so.
+- **Deploy:** adds `PlanbFunction` and a poller `lambda:InvokeFunction` permission, built from the name so there is no dependency cycle. The poller timeout is now 120 s.

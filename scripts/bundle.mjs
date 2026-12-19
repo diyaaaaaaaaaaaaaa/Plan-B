@@ -12,6 +12,7 @@ const FUNCTIONS = [
   { name: 'api', entry: 'services/api/src/handler.ts' },
   { name: 'journeys', entry: 'services/journeys/src/handler.ts' },
   { name: 'poller', entry: 'services/poller/src/handler.ts' },
+  { name: 'planb', entry: 'services/planb/src/handler.ts' },
   { name: 'recorder', entry: 'services/recorder/src/handler.ts' },
   { name: 'whatsapp-optin', entry: 'services/whatsapp-optin/src/handler.ts' },
   { name: 'twilio-inbound', entry: 'services/twilio-inbound/src/handler.ts' },

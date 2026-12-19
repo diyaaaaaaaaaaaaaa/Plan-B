@@ -18,8 +18,8 @@ import {
 } from '@fogmode/providers';
 import { describe, expect, it } from 'vitest';
 import { pollJourney, type PollDeps, type PollMeta, type PollStore } from './poll.js';
-import { ReplayProvider } from '@fogmode/providers';
-import { replayTick, withPreStart } from './replay.js';
+import { ReplayProvider, withPreStart } from '@fogmode/providers';
+import { replayTick } from './replay.js';
 
 const fx = (p: string, n: string) =>
   JSON.parse(readFileSync(new URL(`../../../fixtures/${p}/${n}.json`, import.meta.url), 'utf8'));

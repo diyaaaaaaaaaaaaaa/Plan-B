@@ -1,53 +1,6 @@
-import {
-  dueSteps,
-  istIso,
-  scheduleInstant,
-  virtualNowMs,
-  type LiveStatus,
-  type TrainDataProvider,
-} from '@fogmode/core';
-import { ReplayProvider, type RecordingStore } from '@fogmode/providers';
+import { dueSteps, istIso, virtualNowMs } from '@fogmode/core';
+import { ReplayProvider, withPreStart, type RecordingStore } from '@fogmode/providers';
 import { pollJourney, type PollDeps, type PollOutcome } from './poll.js';
-
-/**
- * The recorder only starts shortly before a train's scheduled departure, so earlier in a replay there is simply no
- * recording of it. If the timetable says the train has not left its origin yet at that virtual instant, report it as
- * 'not-started' (inferred from the schedule, nothing else is invented); otherwise let the "no recording" error stand.
- */
-export function withPreStart(
-  inner: TrainDataProvider,
-  schedules: TrainDataProvider,
-  recordedDate: string,
-  now: () => number,
-): TrainDataProvider {
-  return new Proxy(inner, {
-    get(target, prop, receiver) {
-      if (prop !== 'getLiveStatus') return Reflect.get(target, prop, receiver);
-      return async (trainNo: string, startDate: string): Promise<LiveStatus> => {
-        try {
-          return await target.getLiveStatus(trainNo, startDate);
-        } catch (e) {
-          if (!/no recording/.test((e as Error).message)) throw e;
-          const first = (await schedules.getSchedule(trainNo)).stops[0];
-          const dep = first?.departure
-            ? scheduleInstant(recordedDate, first.departure, first.departureDay ?? 1)
-            : null;
-          if (dep === null || now() >= dep) throw e;
-          return {
-            source: 'replay',
-            observedAt: istIso(now()),
-            trainNo,
-            startDate: recordedDate,
-            runStatus: 'not-started',
-            delayMinutes: null,
-            stops: [],
-            exceptions: [],
-          };
-        }
-      };
-    },
-  });
-}
 
 export type ReplayOutcome =
   | { kind: 'paused' }

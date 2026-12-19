@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { PublishCommand, SNSClient } from '@aws-sdk/client-sns';
+import type { PlanB } from '@fogmode/core';
 import { createAwsProviders, s3RecordingStore } from '@fogmode/providers';
 import { pollJourney, startMonitoring, type PollDeps } from './poll.js';
 import { replayTick } from './replay.js';
@@ -15,6 +17,7 @@ const env = (k: string): string => {
 const table = env('TABLE_NAME');
 const providers = createAwsProviders({ ssmPrefix: env('SSM_PREFIX'), table });
 const sns = new SNSClient({});
+const lambda = new LambdaClient({});
 const recordings = s3RecordingStore(env('BUCKET_NAME'));
 const scheduler = schedulerAdapter({
   group: env('SCHEDULE_GROUP'),
@@ -39,6 +42,18 @@ const deps: PollDeps = {
         },
       }),
     );
+  },
+  buildPlanB: async (input) => {
+    // Synchronous: the alert waits for the Plan B (the planb Lambda caps itself at ~45 s of irctc.dev calls).
+    const r = await lambda.send(
+      new InvokeCommand({
+        FunctionName: env('PLANB_NAME'),
+        InvocationType: 'RequestResponse',
+        Payload: Buffer.from(JSON.stringify(input)),
+      }),
+    );
+    if (r.FunctionError) throw new Error(`planb ${r.FunctionError}`);
+    return r.Payload ? (JSON.parse(Buffer.from(r.Payload).toString('utf-8')) as PlanB) : null;
   },
   upsertSchedule: (id, o) => scheduler.upsert(id, o),
   removeSchedule: (id) => scheduler.remove(id),

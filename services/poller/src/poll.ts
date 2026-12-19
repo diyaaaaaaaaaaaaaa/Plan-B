@@ -85,6 +85,15 @@ export interface PollDeps {
   newId(): string;
   journeyUrl(id: string): string;
   log(e: Record<string, unknown>): void;
+  /**
+   * Build a fresh Plan B (the planb Lambda; it stores the result). Absent in tests that don't need one.
+   * Throws or returns null on failure: the alert then falls back to the stored Plan B, or goes without one.
+   */
+  buildPlanB?(input: {
+    journeyId: string;
+    snapshot: RiskSnapshot;
+    replay?: { recordedDate: string; virtualNowMs: number };
+  }): Promise<PlanB | null>;
   /** True only for deps built by the replay runner: they poll replay journeys, live deps poll live ones. */
   replayMode?: boolean;
 }
@@ -269,8 +278,10 @@ export async function pollJourney(deps: PollDeps, journeyId: string): Promise<Po
 
   const snapshot = toSnapshot(nowIso, assessment, j, l1, l2, scheduledArrival, scheduledDeparture);
   const lastAlertMs = meta.lastAlertAt ? Date.parse(meta.lastAlertAt) : null;
-  const planB =
-    assessment.state === 'LIKELY_MISSED' || assessment.state === 'AT_RISK'
+  let planB =
+    assessment.state === 'LIKELY_MISSED' ||
+    assessment.state === 'AT_RISK' ||
+    assessment.state === 'CANCELLED'
       ? await store.latestPlanB(j.id)
       : null;
   const kind = alertKindFor({
@@ -280,6 +291,24 @@ export async function pollJourney(deps: PollDeps, journeyId: string): Promise<Po
     now,
     hasPlanB: planB !== null,
   });
+  // F2.1: a Plan B is built fresh whenever someone is about to be told the connection is lost.
+  if (
+    kind &&
+    (assessment.state === 'LIKELY_MISSED' || assessment.state === 'CANCELLED') &&
+    deps.buildPlanB
+  ) {
+    try {
+      const fresh = await deps.buildPlanB({
+        journeyId: j.id,
+        snapshot,
+        ...(j.mode === 'replay' &&
+          j.replay && { replay: { recordedDate: j.replay.recordedDate, virtualNowMs: now } }),
+      });
+      if (fresh) planB = fresh;
+    } catch (e) {
+      log({ event: 'planb_failed', journeyId: j.id, message: (e as Error).message.slice(0, 200) });
+    }
+  }
   const pollEveryMin = cadenceMin(assessment.leg1ProjectedArrival - now);
   const newMeta: PollMeta = { pollEveryMin, lastAlertAt: kind ? nowIso : meta.lastAlertAt };
 

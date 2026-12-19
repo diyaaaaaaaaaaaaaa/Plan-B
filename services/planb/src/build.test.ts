@@ -1,0 +1,289 @@
+import {
+  istInstant,
+  type Journey,
+  type LiveStatus,
+  type RiskSnapshot,
+  type Schedule,
+  type TrainDataProvider,
+  type TrainSummary,
+} from '@fogmode/core';
+import { describe, expect, it } from 'vitest';
+import { BOOK_URL, buildPlanB, type BuildDeps } from './build.js';
+
+const D = '2026-12-19';
+const OBS = '2026-12-19T08:00:00+05:30';
+const src = { source: 'irctcdev' as const, observedAt: OBS };
+
+const journey = {
+  id: 'j1',
+  leg1: { trainNo: '12006', from: 'KLK', to: 'NDLS' },
+  leg2: { trainNo: '15128', from: 'NDLS', to: 'LKO' },
+  interchange: 'NDLS',
+  minTransferMin: 30,
+} as unknown as Journey;
+
+const snapshot = (over: Partial<RiskSnapshot> = {}): RiskSnapshot =>
+  ({
+    at: '2026-12-19T09:00:00+05:30',
+    state: 'LIKELY_MISSED',
+    reasons: [],
+    uncertaintyMin: { leg1: 10, leg2: 5, total: 15 },
+    leg1: { projected: '2026-12-19T11:05:00+05:30' },
+    ...over,
+  }) as unknown as RiskSnapshot;
+
+const summary = (trainNo: string, departure: string, durationMin: number): TrainSummary => ({
+  ...src,
+  trainNo,
+  name: `Train ${trainNo}`,
+  from: 'NDLS',
+  to: 'LKO',
+  departure,
+  arrival: '00:00',
+  durationMin,
+  runningDays: [],
+});
+
+const schedule = (trainNo: string): Schedule => ({
+  ...src,
+  trainNo,
+  name: `Train ${trainNo}`,
+  runningDays: [],
+  stops: [
+    {
+      code: 'NDLS',
+      name: 'New Delhi',
+      sequence: 1,
+      departure: '12:00',
+      departureDay: 1,
+      isHalt: true,
+      distanceKm: 0,
+    },
+    { code: 'CNB', name: 'Kanpur', sequence: 2, isHalt: true, distanceKm: 400 },
+    { code: 'LKO', name: 'Lucknow', sequence: 3, isHalt: true, distanceKm: 500 },
+  ],
+});
+
+const live = (
+  trainNo: string,
+  delay: number | null,
+  runStatus: LiveStatus['runStatus'] = 'running',
+): LiveStatus => ({
+  ...src,
+  trainNo,
+  startDate: D,
+  runStatus,
+  delayMinutes: delay,
+  stops: [],
+  exceptions: [],
+});
+
+interface Opts {
+  trains?: TrainSummary[];
+  delays?: Record<string, number | null>;
+  cancelled?: string[];
+  gateAllows?: number;
+  failFares?: boolean;
+  noCoach?: boolean;
+}
+
+function fake(o: Opts = {}) {
+  const calls: string[] = [];
+  const trains = o.trains ?? [
+    summary('A', '12:00', 360), // arrives 18:00
+    summary('B', '12:30', 300), // arrives 17:30
+    summary('C', '13:00', 420), // arrives 20:00
+  ];
+  const data = {
+    name: 'data',
+    searchBetween: async () => {
+      calls.push('search');
+      return trains;
+    },
+    getSchedule: async (n: string) => schedule(n),
+    getStationBoard: async () => {
+      calls.push('board');
+      return [
+        {
+          ...src,
+          trainNo: 'B',
+          trainName: 'Train B',
+          delayMinutes: 0,
+          platform: '9',
+          platformTentative: true as const,
+        },
+      ];
+    },
+    getFare: async (n: string) => {
+      calls.push(`fare:${n}`);
+      if (o.failFares) throw new Error('boom');
+      return [
+        {
+          ...src,
+          trainNo: n,
+          from: 'NDLS',
+          to: 'LKO',
+          class: 'SL',
+          className: 'Sleeper',
+          quota: 'GN',
+          tatkal: false,
+          totalFare: n === 'B' ? 500 : 300,
+        },
+      ];
+    },
+    getAvailability: async (n: string) => {
+      calls.push(`avail:${n}`);
+      return [
+        {
+          ...src,
+          trainNo: n,
+          from: 'NDLS',
+          to: 'LKO',
+          class: 'SL',
+          quota: 'GN',
+          entries: [{ date: D, status: 'AVAILABLE-0042', type: 'AVAILABLE' }],
+        },
+      ];
+    },
+    getVacantBerths: async (n: string) => {
+      calls.push(`vacant:${n}`);
+      return {
+        ...src,
+        trainNo: n,
+        date: D,
+        from: 'NDLS',
+        to: 'LKO',
+        phase: 'chart-prepared',
+        total: 12,
+        byClass: { SL: 12 },
+      };
+    },
+    getCoachPosition: async (n: string) => {
+      calls.push(`coach:${n}`);
+      if (o.noCoach) throw new Error('none');
+      return {
+        ...src,
+        source: 'railradar' as const,
+        trainNo: n,
+        stationCode: 'NDLS',
+        platform: '9',
+        formation: 'L S1 S2 B1',
+        coaches: [],
+      };
+    },
+  } as unknown as TrainDataProvider;
+  const liveP = {
+    name: 'live',
+    getLiveStatus: async (n: string) => {
+      if (o.cancelled?.includes(n)) return live(n, null, 'cancelled');
+      return live(n, o.delays?.[n] ?? 0);
+    },
+  } as unknown as TrainDataProvider;
+  let allowed = o.gateAllows ?? Infinity;
+  const deps: BuildDeps = {
+    data,
+    live: liveP,
+    gate: { acquire: async () => allowed-- > 0 },
+    log: () => undefined,
+  };
+  return { deps, calls };
+}
+
+const NOW = istInstant(D, '09:00');
+const run = (o: Opts = {}, snap = snapshot(), replay?: { recordedDate: string }) => {
+  const f = fake(o);
+  return buildPlanB(f.deps, { journey, snapshot: snap, nowMs: NOW, replay }).then((p) => ({
+    p,
+    ...f,
+  }));
+};
+
+describe('buildPlanB (F2.1-F2.3)', () => {
+  it('ranks by projected arrival first and enriches each option', async () => {
+    const { p } = await run();
+    expect(p.options.map((o) => o.trainNo)).toEqual(['B', 'A', 'C']);
+    const b = p.options[0]!;
+    expect(b.rank).toBe(1);
+    expect(b.seats[0]).toMatchObject({ class: 'SL', status: 'AVAILABLE-0042' });
+    expect(b.fares[0]).toMatchObject({ class: 'SL', totalFare: 500, tatkal: false });
+    expect(b.platform).toMatchObject({ number: '9', tentative: true });
+    expect(b.coach?.formation).toBe('L S1 S2 B1');
+    expect(b.stops.map((s) => s.code)).toEqual(['NDLS', 'CNB', 'LKO']);
+    expect(b.bookUrl).toBe(BOOK_URL);
+    expect(b.score.total).toBeGreaterThan(0);
+    expect(p.trigger.state).toBe('LIKELY_MISSED');
+  });
+
+  it("applies each train's own delay to projected departure and arrival", async () => {
+    const { p } = await run({ delays: { B: 45 } });
+    const b = p.options.find((o) => o.trainNo === 'B')!;
+    expect(b.departure.delayMin).toBe(45);
+    expect(b.departure.projected).toContain('13:15');
+    expect(b.arrival.projected).toContain('18:15');
+    expect(p.options[0]!.trainNo).toBe('A'); // B now arrives after A
+  });
+
+  it('drops cancelled candidates', async () => {
+    const { p } = await run({ cancelled: ['B'] });
+    expect(p.options.map((o) => o.trainNo)).toEqual(['A', 'C']);
+  });
+
+  it('asks for the coach only for the top three', async () => {
+    const trains = ['1', '2', '3', '4', '5'].map((n, i) => summary(n, `1${i}:00`, 300 + i * 10));
+    const { calls } = await run({ trains });
+    expect(calls.filter((c) => c.startsWith('coach:'))).toHaveLength(3);
+  });
+
+  it('requests vacant berths only close to departure', async () => {
+    const near = await run();
+    expect(near.calls.some((c) => c.startsWith('vacant:'))).toBe(true);
+    expect(near.p.options[0]!.vacantBerths?.total).toBe(12);
+    const far = await buildPlanB(fake().deps, {
+      journey,
+      snapshot: snapshot(),
+      nowMs: istInstant(D, '02:00'),
+    });
+    expect(far.options[0]!.vacantBerths).toBeUndefined();
+  });
+
+  it('stops spending irctc.dev calls when the gate refuses, and says so', async () => {
+    const { p, calls } = await run({ gateAllows: 1 }); // only the board
+    expect(calls.filter((c) => c.startsWith('fare:') || c.startsWith('avail:'))).toHaveLength(0);
+    for (const o of p.options) {
+      expect(o.fares).toEqual([]);
+      expect(o.warnings.join(' ')).toMatch(/rate limit/);
+    }
+  });
+
+  it('keeps going with a warning when a call fails', async () => {
+    const { p } = await run({ failFares: true });
+    expect(p.options).toHaveLength(3);
+    expect(p.options[0]!.warnings.join(' ')).toMatch(/Fare unavailable/);
+    expect(p.options[0]!.seats).toEqual([]); // no class known, so no availability call
+  });
+
+  it('omits the coach when RailRadar fails', async () => {
+    const { p } = await run({ noCoach: true });
+    expect(p.options[0]!.coach).toBeUndefined();
+  });
+
+  it('warns on every option when leg 1 is cancelled', async () => {
+    const snap = snapshot({
+      state: 'CANCELLED',
+      reasons: [{ code: 'LEG1_CANCELLED', text: 'x' }] as RiskSnapshot['reasons'],
+    });
+    const { p } = await run({}, snap);
+    expect(p.trigger.state).toBe('CANCELLED');
+    for (const o of p.options) expect(o.warnings.join(' ')).toMatch(/cancelled or short/);
+  });
+
+  it('labels replay output', async () => {
+    const { p } = await run({}, snapshot(), { recordedDate: D });
+    for (const o of p.options) expect(o.warnings.join(' ')).toMatch(/^Replay:|Replay:/);
+  });
+
+  it('returns no options when nothing qualifies', async () => {
+    const { p } = await run({ trains: [] });
+    expect(p.options).toEqual([]);
+  });
+});
