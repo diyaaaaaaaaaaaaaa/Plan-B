@@ -78,9 +78,12 @@ The teammate deploys their own stack, `fogmode-dev2`, into the same AWS account.
 
 ```
 export PATH="$PWD/node_modules/.bin:$PATH"
+npx tsc -b   # workspace packages are bundled from dist/
 cd infra
 sam build --config-env dev2
 sam deploy --config-env dev2
 ```
 
 Do not pass `--parameter-overrides` on the command line for dev2: it replaces every override in `samconfig.toml`, which would turn the recorder back on.
+
+After the first dev2 deploy, copy the `TwilioWebhookUrl` stack output into Twilio Console > Try out WhatsApp > Inbound > Auto-Reply > Custom (method POST). Only one stack can receive WhatsApp replies at a time.

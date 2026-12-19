@@ -121,3 +121,32 @@ footer {
   color: var(--muted);
   text-align: center;
 }
+
+.button {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  background: #128c7e;
+  color: #fff;
+  text-decoration: none;
+}
+.wa-steps {
+  padding-left: 0;
+  list-style: none;
+}
+.wa-step {
+  margin-bottom: 1rem;
+}
+.wa-status {
+  font-weight: 600;
+}
+.qr {
+  display: block;
+  margin-top: 0.5rem;
+}
+/* On a phone the button opens WhatsApp directly; QR codes are for scanning a desktop screen. */
+@media (max-width: 640px), (pointer: coarse) {
+  .qr {
+    display: none;
+  }
+}

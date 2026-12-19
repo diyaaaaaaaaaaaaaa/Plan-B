@@ -36,6 +36,17 @@ Parameters:
     Default: http://localhost:5173
     Description: Web origins allowed by the API (add the Amplify URL later)
 
+  # --- Track B parameters ---
+  TwilioSender:
+    Type: String
+    Default: '+17372508034'
+    AllowedPattern: '^\+[1-9][0-9]{7,14}$'
+    Description: WhatsApp sender from the Twilio Console "Try out WhatsApp" flow
+  WhatsAppJoinPhrase:
+    Type: String
+    Default: join twilio-trial
+    Description: Phrase a user sends to the sender to join the trial
+
 Conditions:
   MakeBudget: !Equals [!Ref CreateBudget, 'true']
   RecorderOn: !Equals [!Ref RecorderEnabled, 'true']
@@ -274,6 +285,96 @@ Resources:
           Subscribers:
             - { SubscriptionType: EMAIL, Address: !Ref BudgetEmail }
 
+  # --- Track B: messaging ---
+  WhatsAppOptinFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Format: esm
+        Target: es2022
+        Sourcemap: true
+        OutExtension:
+          - .js=.mjs
+        Banner:
+          - js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);
+        EntryPoints:
+          - src/handler.ts
+    Properties:
+      CodeUri: ../services/whatsapp-optin/
+      Handler: handler.handler
+      Environment:
+        Variables:
+          TWILIO_SENDER: !Ref TwilioSender
+          WA_JOIN_PHRASE: !Ref WhatsAppJoinPhrase
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+      Events:
+        GetWhatsApp:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /whatsapp, Method: GET }
+        OptIn:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /whatsapp/optin, Method: POST }
+        OptOut:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /whatsapp/optout, Method: POST }
+        PutFamily:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /family, Method: PUT }
+        DeleteFamily:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /family, Method: DELETE }
+
+  WhatsAppOptinLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${WhatsAppOptinFunction}
+      RetentionInDays: 14
+
+  TwilioInboundFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Format: esm
+        Target: es2022
+        Sourcemap: true
+        OutExtension:
+          - .js=.mjs
+        Banner:
+          - js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);
+        EntryPoints:
+          - src/handler.ts
+    Properties:
+      CodeUri: ../services/twilio-inbound/
+      Handler: handler.handler
+      Timeout: 15
+      Environment:
+        Variables:
+          TWILIO_SENDER: !Ref TwilioSender
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/twilio/*
+      Events:
+        Inbound:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /twilio/inbound
+            Method: POST
+            Auth:
+              Authorizer: NONE # Twilio can't send a JWT; X-Twilio-Signature is checked in the handler
+
+  TwilioInboundLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${TwilioInboundFunction}
+      RetentionInDays: 14
+
 Outputs:
   UserPoolId:
     Value: !Ref UserPool
@@ -287,3 +388,6 @@ Outputs:
     Value: !Ref Table
   BucketName:
     Value: !Ref Bucket
+  TwilioWebhookUrl:
+    Description: Paste into Twilio Console > Try out WhatsApp > Inbound > Auto-Reply > Custom
+    Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com/twilio/inbound

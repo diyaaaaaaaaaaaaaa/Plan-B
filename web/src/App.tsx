@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { normalizePhone } from '@fogmode/core';
 import { getProfile, saveProfile, type Profile } from './api';
+import { WhatsAppPanels } from './WhatsApp';
 import {
   confirmSignup,
   currentUserEmail,
@@ -298,7 +299,7 @@ function ProfilePage({ email, onLogout }: { email: string; onLogout: () => void 
               />{' '}
               WhatsApp
             </label>
-            <small>WhatsApp needs a one-time verification, coming next.</small>
+            <small>WhatsApp alerts need the one-time connection below.</small>
           </fieldset>
           <button
             disabled={busy}
@@ -317,6 +318,7 @@ function ProfilePage({ email, onLogout }: { email: string; onLogout: () => void 
             Save
           </button>
           {saved && <p role="status">Saved.</p>}
+          <WhatsAppPanels />
         </>
       )}
       {error && (
