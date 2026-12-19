@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FamilyContact, OptinCode, WhatsAppChannel, Who } from '@fogmode/notify';
+import type { ProfileFamilyContact, OptinCode, WhatsAppChannel, Who } from '@fogmode/notify';
 import { route, type ProfileView, type Store } from './routes.js';
 
 const cfg = { sender: '+17372508034', joinPhrase: 'join twilio-trial' };
@@ -16,7 +16,7 @@ function memStore(profile?: ProfileView) {
       if (who === 'self') profile!.whatsapp = ch;
       else profile!.familyContact!.whatsapp = ch;
     },
-    async setFamily(_sub, f: FamilyContact | null) {
+    async setFamily(_sub, f: ProfileFamilyContact | null) {
       if (f) profile!.familyContact = f;
       else delete profile!.familyContact;
     },

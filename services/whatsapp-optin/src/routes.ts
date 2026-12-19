@@ -4,7 +4,7 @@ import {
   OPTIN_TTL_MS,
   waLink,
   windowStatus,
-  type FamilyContact,
+  type ProfileFamilyContact,
   type OptinCode,
   type WhatsAppChannel,
   type Who,
@@ -13,13 +13,13 @@ import {
 export interface ProfileView {
   phone: string;
   whatsapp?: WhatsAppChannel;
-  familyContact?: FamilyContact;
+  familyContact?: ProfileFamilyContact;
 }
 
 export interface Store {
   getProfile(sub: string): Promise<ProfileView | undefined>;
   setChannel(sub: string, who: Who, ch: WhatsAppChannel): Promise<void>;
-  setFamily(sub: string, family: FamilyContact | null): Promise<void>;
+  setFamily(sub: string, family: ProfileFamilyContact | null): Promise<void>;
   /** Conditional put; false if the code is already taken. */
   putOptinCode(c: OptinCode): Promise<boolean>;
   deletePhoneLink(phone: string, sub: string, who: Who): Promise<void>;
@@ -141,7 +141,7 @@ export async function route(req: Req, store: Store, cfg: Config, now: Date): Pro
       return bad("The family contact's phone must differ from yours");
     const samePhone = fam?.phone === phone;
     if (fam?.phone && !samePhone) await store.deletePhoneLink(fam.phone, sub, 'family');
-    const next: FamilyContact = { name, phone, email };
+    const next: ProfileFamilyContact = { name, phone, email };
     // A new number has to opt in again; keep WhatsApp state only if the number is unchanged.
     if (samePhone && fam?.whatsapp) next.whatsapp = fam.whatsapp;
     await store.setFamily(sub, next);

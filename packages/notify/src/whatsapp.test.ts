@@ -58,3 +58,19 @@ describe('isValidTwilioSignature', () => {
     expect(isValidTwilioSignature(token, undefined, url, params)).toBe(false);
   });
 });
+
+describe('keys', () => {
+  it('uses the shared contract keys for profile, traveller phone and pending code', async () => {
+    const { keys } = await import('./whatsapp.js');
+    expect(keys.profile('u1')).toEqual({ PK: 'USER#u1', SK: 'PROFILE' });
+    expect(keys.optin('1234')).toEqual({ PK: 'WAOPTIN#1234', SK: 'PENDING' });
+    expect(keys.phone('+919876543210', 'u1', 'self')).toEqual({
+      PK: 'PHONE#+919876543210',
+      SK: 'USER',
+    });
+    expect(keys.phone('+919811122333', 'u1', 'family')).toEqual({
+      PK: 'PHONE#+919811122333',
+      SK: 'FAMILY#u1',
+    });
+  });
+});

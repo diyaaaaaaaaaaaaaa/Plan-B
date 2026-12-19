@@ -1,3 +1,5 @@
+import { Keys } from '@fogmode/core';
+
 /** WhatsApp channel state stored on the profile (traveller) and on familyContact. */
 export interface WhatsAppChannel {
   consentAt?: string;
@@ -6,7 +8,8 @@ export interface WhatsAppChannel {
   lastInboundAt?: string;
 }
 
-export interface FamilyContact {
+/** Family contact as stored on the profile (core's FamilyContact is the per-journey copy). */
+export interface ProfileFamilyContact {
   name: string;
   phone?: string;
   email?: string;
@@ -38,15 +41,15 @@ export function phoneFromAddress(address: string | undefined): string | null {
   return m ? m[1]! : null;
 }
 
-/** DynamoDB keys shared by the opt-in API, the inbound webhook and (later) the notifiers. */
+/**
+ * DynamoDB keys. Profile, traveller phone and pending code come from the shared contracts.
+ * A family contact's number has no contract key yet, so it is linked per traveller under the same PHONE# partition.
+ */
 export const keys = {
-  profile: (sub: string) => ({ PK: `USER#${sub}`, SK: 'PROFILE' }),
-  optin: (code: string) => ({ PK: `WAOPTIN#${code}`, SK: 'CODE' }),
-  /** Traveller numbers use SK USER (brief §8); a family contact's number is linked per traveller. */
-  phone: (phone: string, sub: string, who: Who) => ({
-    PK: `PHONE#${phone}`,
-    SK: who === 'self' ? 'USER' : `FAMILY#${sub}`,
-  }),
+  profile: Keys.userProfile,
+  optin: Keys.waOptIn,
+  phone: (phone: string, sub: string, who: Who) =>
+    who === 'self' ? Keys.phone(phone) : { PK: Keys.phone(phone).PK, SK: `FAMILY#${sub}` },
 };
 
 /** Pending START code: issued for one number, valid for a day. */
