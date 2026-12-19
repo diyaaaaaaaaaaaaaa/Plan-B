@@ -14,6 +14,7 @@ import {
   trendLabel,
   trendMin,
 } from './format';
+import { PlanBPanel } from './PlanBPanel';
 import { ReplayControls } from './ReplayControls';
 import { SourceAge } from './SourceAge';
 import { Timeline } from './Timeline';
@@ -201,15 +202,19 @@ export function JourneyDetail({ id }: { id: string }) {
         </div>
       )}
 
-      {latest && latest.state !== 'SAFE' && (
-        <div className="planb">
-          <h3>Plan B</h3>
-          {data.planB ? (
-            <p>Alternatives are ready ({data.planB.options.length}).</p>
-          ) : (
-            <p className="muted">No Plan B yet. It is built when the connection is at risk.</p>
-          )}
-        </div>
+      {data.planB && data.planB.options.length > 0 ? (
+        <PlanBPanel planB={data.planB} now={now} name={nm} />
+      ) : (
+        latest &&
+        latest.state !== 'SAFE' && (
+          <div className="planb">
+            <h3>Plan B</h3>
+            <p className="muted">
+              No Plan B yet. It is built when the connection is likely missed or a train is
+              cancelled.
+            </p>
+          </div>
+        )
       )}
 
       <h3>Who gets alerts</h3>
