@@ -10,3 +10,4 @@ export type * as railradarWire from './railradar/types.js';
 export * from './aws.js';
 export * from './replay.js';
 export * from './snapshots.js';
+export * from './prefetch.js';

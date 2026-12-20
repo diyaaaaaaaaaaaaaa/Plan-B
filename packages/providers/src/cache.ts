@@ -57,6 +57,10 @@ export class DynamoCache implements Cache {
   }
 }
 
+/** The DynamoDB cache key for one provider call; shared with the corridor prefetch so both always agree. */
+export const cacheKey = (provider: string, method: string, args: unknown[]) =>
+  `CACHE#${provider}#${method}#${args.map((a) => JSON.stringify(a)).join(',')}`;
+
 const DAY = 86_400;
 /** Seconds. Brief: schedule/route/coach/fare 7 d, availability 10 min, live 2 min, cancellations 1 h.
  *  Not in the brief (my choice): board 2 min, search 1 h, vacant berths 10 min. */
@@ -89,7 +93,7 @@ export class CachedProvider implements TrainDataProvider {
     ttl: number,
     fn: () => Promise<T>,
   ): Promise<T> {
-    const key = `CACHE#${this.name}#${method}#${args.map((a) => JSON.stringify(a)).join(',')}`;
+    const key = cacheKey(this.name, method, args);
     const hit = await this.cache.get(key);
     if (hit) return hit.v as T;
     const v = await fn();

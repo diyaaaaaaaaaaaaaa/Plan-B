@@ -1212,7 +1212,7 @@ select:focus-visible {
 }
 .pb-toggle,
 .pb-sort select {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 0.7rem;
   font-size: 0.85rem;
   border-width: 1px;
