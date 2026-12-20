@@ -13,6 +13,11 @@ export class WindowLimiter {
     private sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
   ) {}
 
+  /** Gives a later pass its own budget: calls that would wait past `now + budgetMs` are refused. Window stamps are kept, so the rate limit still holds. */
+  extendBudget(budgetMs: number): void {
+    this.deadlineAt = this.now() + budgetMs;
+  }
+
   async acquire(): Promise<boolean> {
     for (;;) {
       const t = this.now();

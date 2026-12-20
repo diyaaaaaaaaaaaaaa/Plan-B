@@ -213,6 +213,8 @@ export function JourneyDetail({ id }: { id: string }) {
           now={now}
           name={nm}
           loadRoute={(trainNo) => getRoute(j.id, trainNo)}
+          legArrival={latest?.leg1.projected}
+          replay={!!replayClock}
         />
       ) : (
         latest &&

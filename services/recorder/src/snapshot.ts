@@ -142,7 +142,7 @@ export async function runSnapshot(deps: SnapDeps): Promise<{ calls: number; skip
     else deps.log({ event: 'snapshot_no_class', trainNo });
   }
   // Seats: the cheapest class; if irctc.dev errors on it, one retry with the next-cheapest. Files are per class.
-  const used: Record<string, { tried: string[]; used: string | null }> = {};
+  const used: Record<string, { tried: string[]; used: string | null; extra?: string }> = {};
   for (const [trainNo, list] of classes) {
     const tried: string[] = [];
     let ok: string | null = null;
@@ -161,7 +161,23 @@ export async function runSnapshot(deps: SnapDeps): Promise<{ calls: number; skip
       }
       if (!isSeatError(r)) break; // only this specific error is worth a second class
     }
-    used[trainNo] = { tried, used: ok };
+    // A second class, so the Plan B class chips have two classes per train to show when replayed.
+    let extra: string | null = null;
+    if (ok) {
+      const next = list.find((c) => c !== ok && !tried.includes(c));
+      if (next) {
+        tried.push(next);
+        const r = await run(
+          'availability',
+          paths.availability(trainNo, date, next),
+          trainNo,
+          true,
+          next,
+        );
+        if (r?.status === 200) extra = next;
+      }
+    }
+    used[trainNo] = { tried, used: ok, ...(extra ? { extra } : {}) };
     if (ok && ok !== list[0])
       await deps.setClasses(date, trainNo, [ok, ...list.filter((c) => c !== ok)]);
   }

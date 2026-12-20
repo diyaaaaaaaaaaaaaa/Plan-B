@@ -89,6 +89,8 @@ interface Opts {
   coachPlatform?: string;
   /** 'train:class' pairs whose availability call fails with SEAT_AVAILABILITY_ERROR */
   seatErrors?: string[];
+  /** adds a third (dearest) class to every train's fares */
+  threeClasses?: boolean;
 }
 
 function fake(o: Opts = {}) {
@@ -145,6 +147,21 @@ function fake(o: Opts = {}) {
           tatkal: false,
           totalFare: 900,
         },
+        ...(o.threeClasses
+          ? [
+              {
+                ...src,
+                trainNo: n,
+                from: 'NDLS',
+                to: 'LKO',
+                class: '3A',
+                className: 'AC 3 Tier',
+                quota: 'GN',
+                tatkal: false,
+                totalFare: 1400,
+              },
+            ]
+          : []),
       ];
     },
     getAvailability: async (n: string, _f: string, _t: string, _d: string, cls: string[]) => {
@@ -264,6 +281,34 @@ describe('buildPlanB (F2.1-F2.3)', () => {
       nowMs: istInstant(D, '02:00'),
     });
     expect(far.options[0]!.vacantBerths).toBeUndefined();
+  });
+
+  it('fetches up to 2 more classes for the top 3 options only, and a failed class does not fail the build', async () => {
+    const { p, calls } = await run({ threeClasses: true, seatErrors: ['A:3A'] });
+    const avail = calls.filter((c) => c.startsWith('avail:'));
+    const byTrain = (t: string) => avail.filter((c) => c.startsWith(`avail:${t}:`)).length;
+    // 3 candidates: the cheapest class for each, then the 2 further classes for each of the top 3 (A's 3A errors)
+    expect(byTrain('B')).toBe(3);
+    expect(
+      p.options
+        .find((o) => o.trainNo === 'B')!
+        .seats.map((x) => x.class)
+        .sort(),
+    ).toEqual(['3A', 'CC', 'SL']);
+    expect(
+      p.options
+        .find((o) => o.trainNo === 'A')!
+        .seats.map((x) => x.class)
+        .sort(),
+    ).toEqual(['CC', 'SL']);
+  });
+
+  it('skips the extra classes for options with no seat answer, and when the gate refuses', async () => {
+    const none = await run({ threeClasses: true, seatErrors: ['B:SL', 'B:CC'] });
+    expect(none.calls.filter((c) => c.startsWith('avail:B:'))).toHaveLength(2);
+    // gate: board + 3 fares + 3 cheapest-class seat calls, then it refuses everything
+    const refuse = await run({ threeClasses: true, gateAllows: 7 });
+    expect(refuse.calls.filter((c) => c.startsWith('avail:'))).toHaveLength(3);
   });
 
   it('stops spending irctc.dev calls when the gate refuses, and says so', async () => {

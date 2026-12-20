@@ -1,4 +1,4 @@
-import type { FareInfo } from '@fogmode/core';
+import type { FareInfo, PlanBOption, SeatInfo, SourceName } from '@fogmode/core';
 
 export type SeatTone = 'available' | 'rac' | 'waitlist' | 'none' | 'unknown';
 
@@ -42,3 +42,94 @@ export const SCORE_PARTS = [
   { key: 'fare', label: 'Fare' },
   { key: 'transfer', label: 'Time to change trains' },
 ] as const;
+
+/** Air-conditioned classes (for the "AC only" filter). */
+const AC_CLASSES = new Set(['1A', '2A', '3A', '3E', 'CC', 'EC', 'EA']);
+export const isAcClass = (cls: string) => AC_CLASSES.has(cls.toUpperCase());
+
+export interface SeatLabel {
+  tone: SeatTone;
+  /** Large text on the chip: "AVL 42", "RAC 6", "GNWL 30", "Not available". */
+  text: string;
+}
+
+/** Chip text from the provider's own status ("AVAILABLE-0042", "RAC 6/RAC 2", "GNWL 30/WL 24") and type. */
+export function seatLabel(s: Pick<SeatInfo, 'status' | 'type'>): SeatLabel {
+  const tone = seatTone(s.type);
+  const n = /(\d+)/.exec(s.status)?.[1];
+  const num = n === undefined ? '' : ` ${Number(n)}`;
+  if (tone === 'available') return { tone, text: `AVL${num}` };
+  if (tone === 'rac') return { tone, text: `RAC${num}` };
+  if (tone === 'waitlist') {
+    const head = /^([A-Za-z]+)\s*(\d+)/.exec(s.status.trim());
+    return { tone, text: head ? `${head[1]!.toUpperCase()} ${Number(head[2])}` : `WL${num}` };
+  }
+  if (tone === 'none') return { tone, text: 'Not available' };
+  return { tone: 'unknown', text: 'Unknown' };
+}
+
+export interface ClassChip {
+  class: string;
+  fare?: number;
+  tatkal: boolean;
+  seat?: { label: SeatLabel; source: SourceName; observedAt: string };
+}
+
+/** One chip per class the train has a fare for (or a seat answer for), cheapest first; seats joined by class. */
+export function chipsFor(o: Pick<PlanBOption, 'fares' | 'seats'>): ClassChip[] {
+  const byClass = new Map<string, ClassChip>();
+  for (const f of o.fares) {
+    const had = byClass.get(f.class);
+    // A class listed both as regular and Tatkal shows the regular fare.
+    if (!had || (had.tatkal && !f.tatkal))
+      byClass.set(f.class, { class: f.class, fare: f.totalFare, tatkal: f.tatkal });
+  }
+  for (const s of o.seats) {
+    const chip = byClass.get(s.class) ?? { class: s.class, tatkal: false };
+    chip.seat = { label: seatLabel(s), source: s.source, observedAt: s.observedAt };
+    byClass.set(s.class, chip);
+  }
+  return [...byClass.values()].sort(
+    (a, b) => (a.fare ?? Infinity) - (b.fare ?? Infinity) || a.class.localeCompare(b.class),
+  );
+}
+
+/** Has a seat or berth you could book: AVL or RAC in at least one class. */
+export const hasSeat = (o: Pick<PlanBOption, 'fares' | 'seats'>) =>
+  chipsFor(o).some(
+    (c) => c.seat && (c.seat.label.tone === 'available' || c.seat.label.tone === 'rac'),
+  );
+
+export type SortKey = 'best' | 'departure' | 'fare';
+export interface Filters {
+  availableOnly: boolean;
+  acOnly: boolean;
+  sort: SortKey;
+}
+
+const lowestFare = (o: PlanBOption) =>
+  o.fares.length ? Math.min(...o.fares.map((f) => f.totalFare)) : Infinity;
+
+/** Client-side filter and sort. "Available only" looks at AC classes only when "AC only" is also on. */
+export function filterSort(options: PlanBOption[], f: Filters): PlanBOption[] {
+  let out = [...options];
+  if (f.acOnly) out = out.filter((o) => chipsFor(o).some((c) => isAcClass(c.class)));
+  if (f.availableOnly)
+    out = out.filter((o) =>
+      chipsFor(o).some(
+        (c) =>
+          (!f.acOnly || isAcClass(c.class)) &&
+          c.seat &&
+          (c.seat.label.tone === 'available' || c.seat.label.tone === 'rac'),
+      ),
+    );
+  if (f.sort === 'departure')
+    out.sort((a, b) => Date.parse(a.departure.projected) - Date.parse(b.departure.projected));
+  else if (f.sort === 'fare') out.sort((a, b) => lowestFare(a) - lowestFare(b) || a.rank - b.rank);
+  else out.sort((a, b) => a.rank - b.rank);
+  return out;
+}
+
+/** Whole minutes between your train 1 arriving and this train leaving (negative = it leaves first). */
+export const spareMin = (legArrivalIso: string, departureIso: string) =>
+  Math.round((Date.parse(departureIso) - Date.parse(legArrivalIso)) / 60_000);

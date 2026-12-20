@@ -23,6 +23,10 @@ import { MAX_CANDIDATES, selectCandidates, searchDates, type Candidate } from '.
 const MIN = 60_000;
 /** The chart is prepared a few hours before departure; asking earlier only costs a call. */
 const CHART_WINDOW_H = 5;
+/** Top options get up to this many more classes (so at most 3 per option) for the class chips; own time budget. */
+const EXTRA_CLASSES = 2;
+const EXTRA_OPTIONS = 3;
+const EXTRA_BUDGET_MS = 40_000;
 export const BOOK_URL = 'https://www.irctc.co.in/nget/train-search'; // IRCTC has no public deep link; we only link out
 
 export interface BuildInput {
@@ -40,7 +44,7 @@ export interface BuildDeps {
   /** Where each candidate's own current delay comes from (irctc.dev live, or the replay). */
   live: TrainDataProvider;
   /** Gate for irctc.dev's 10-per-minute endpoints. false = skip the call. */
-  gate: { acquire(): Promise<boolean> };
+  gate: { acquire(): Promise<boolean>; extendBudget?(budgetMs: number): void };
   log(e: Record<string, unknown>): void;
   /** Replay with recorded snapshots: what was served and when it was recorded (replaces the "fetched now" warning). */
   replayNotes?(): string[];
@@ -71,6 +75,8 @@ interface Work {
   delayMin: number;
   fares: Fare[];
   seats: Availability[];
+  /** classes already asked for (answered or failed) */
+  tried: string[];
   vacant?: VacantBerths | null;
   warnings: string[];
 }
@@ -102,7 +108,14 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
   );
   const cands = selectCandidates(found, earliestDep, [j.leg1.trainNo, j.leg2.trainNo]);
 
-  const work: Work[] = cands.map((c) => ({ c, delayMin: 0, fares: [], seats: [], warnings: [] }));
+  const work: Work[] = cands.map((c) => ({
+    c,
+    delayMin: 0,
+    fares: [],
+    seats: [],
+    tried: [],
+    warnings: [],
+  }));
   // A failed next-day search only matters when today's trains did not already fill the list.
   const global: string[] =
     cands.length < MAX_CANDIDATES
@@ -164,6 +177,7 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
         w.warnings.push('Seat availability not fetched (rate limit).');
         break;
       }
+      w.tried.push(cls);
       try {
         w.seats = await deps.data.getAvailability(
           w.c.summary.trainNo,
@@ -215,6 +229,28 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
       score: scores.get(w.c.summary.trainNo)!,
     })),
   );
+
+  // ---- class chips: more classes for the top options only, in a separate pass with its own budget ----
+  deps.gate.extendBudget?.(EXTRA_BUDGET_MS);
+  for (const { w } of ranked.slice(0, EXTRA_OPTIONS)) {
+    if (!w.seats.length) continue; // the train has no seat answer at all: more classes would fail too
+    const have = new Set([...w.seats.map((a) => a.class), ...w.tried]);
+    const more = byFare(w)
+      .filter((c) => !have.has(c))
+      .slice(0, Math.min(EXTRA_CLASSES, 3 - have.size));
+    for (const cls of more) {
+      if (!(await deps.gate.acquire())) break;
+      try {
+        w.seats.push(
+          ...(await deps.data.getAvailability(w.c.summary.trainNo, j.interchange, dest, w.c.date, [
+            cls,
+          ])),
+        );
+      } catch {
+        /* that class's chip shows Unknown */
+      }
+    }
+  }
 
   // coach layout: RailRadar (tight budget), only for the three best, failures just omit it
   const top = ranked.slice(0, 3);

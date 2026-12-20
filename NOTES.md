@@ -109,3 +109,9 @@
 - **Platform:** one platform per option: the station board's, else the coach layout's (RailRadar), and a warning if they differ. The coach label no longer prints its own platform when it equals the option's.
 - **Replay clock:** `GET /journeys/{id}` on a replay journey hides history and Plan B stamped after the virtual now. A tick that was running when the journey was reset could write old-run items afterwards (fixed by the epoch fence, but leftovers from before it can exist); the page showed state and Plan B from 09:05 while the clock read 07:21.
 - **Min transfer:** the form, API and stored record all carry it (tested); no journey with 150 exists in the table, so the request never carried it. The journey page now prints "minimum N min to change".
+
+## Plan B restyle: class chips (A4 follow-up)
+- irctc.dev availability takes one `class` per call (fixture and `IrctcDevProvider.getAvailability` loop per class); only fares/chart accept `all`/`ALL`. No all-classes availability call was assumed.
+- Plan B builder: cheapest class for every candidate (ranking needs it), then up to 2 more classes (≤3 per option) for the top 3 options, in a second pass with its own 40 s budget (`WindowLimiter.extendBudget`; the sliding window still caps 10/min). Classes already tried (even failed) are not retried; trains with no seat answer get no extras. Extra classes that fail show "Unknown" with no warning.
+- Snapshotter: after the working class, one more class per train (+4 calls per run when each train has ≥2 classes, ~43 runs/day: about +170/day, estimate ~475 of the 600/day irctc.dev budget; Plan B builds share it).
+- Prettier touched line endings of `services/recorder/src/handler.ts` and `snapshot-handler.ts` only.
