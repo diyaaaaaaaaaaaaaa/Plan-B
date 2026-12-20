@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { REPLAY_SPEEDS } from '@fogmode/core';
 import { createJourney } from './api';
 import { buildRequest, DEMO, type FormValues } from './request';
+import { Mascot } from '../Mascot';
 
 export function NewJourney() {
   const [v, setV] = useState<FormValues>(DEMO);
@@ -32,8 +33,21 @@ export function NewJourney() {
 
   return (
     <section>
-      <h2>New journey</h2>
-      <form onSubmit={submit}>
+      <div className="greet greet-happy">
+        <Mascot size={80} />
+        <div>
+          <p className="greet-hi">Add your trip</p>
+          <p className="greet-line">
+            Tell me both trains. I’ll tell you if the connection is at risk.
+          </p>
+        </div>
+      </div>
+      <ol className="stepper" aria-hidden="true">
+        <li>Train 1</li>
+        <li>Train 2</li>
+        <li>Family</li>
+      </ol>
+      <form onSubmit={submit} className="tripform">
         <fieldset>
           <legend>Leg 1 (the train you take first)</legend>
           <label>
@@ -165,7 +179,7 @@ export function NewJourney() {
             {error}
           </p>
         )}
-        <button disabled={busy} type="submit">
+        <button disabled={busy} type="submit" className="cta">
           {busy ? 'Creating…' : v.replay ? 'Create replay journey' : 'Start watching'}
         </button>
       </form>

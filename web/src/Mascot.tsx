@@ -41,35 +41,82 @@ export function Mascot({
         aria-label={`Dhundhu the fog cloud, ${mood}`}
       >
         <g className="mascot-body">
-          <ellipse cx="48" cy="82" rx="26" ry="4" fill="#000" opacity="0.08" />
+          <defs>
+            <radialGradient id="fm-cloud" cx="40%" cy="35%" r="70%">
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="100%" stopColor="#dde9f7" />
+            </radialGradient>
+          </defs>
+          <ellipse cx="48" cy="86" rx="24" ry="3.5" fill="#0f172a" opacity="0.1" />
+          {/* little arms waving */}
+          <ellipse
+            className="mascot-arm"
+            cx="13"
+            cy="62"
+            rx="5"
+            ry="4"
+            fill="#eaf1fb"
+            stroke="#b9c7d6"
+            strokeWidth="1.5"
+          />
+          <ellipse
+            cx="83"
+            cy="64"
+            rx="5"
+            ry="4"
+            fill="#eaf1fb"
+            stroke="#b9c7d6"
+            strokeWidth="1.5"
+          />
+          {/* round fluffy cloud body */}
           <path
-            d="M22 70 Q8 70 10 56 Q12 44 25 45 Q26 28 44 28 Q58 26 63 40 Q78 36 83 50 Q90 66 74 70 Z"
-            fill="#fff"
+            d="M24 78 Q10 78 11 64 Q12 52 23 51 Q22 34 40 31 Q50 22 61 31 Q77 33 76 50 Q87 53 86 65 Q85 78 72 78 Z"
+            fill="url(#fm-cloud)"
             stroke="#b9c7d6"
             strokeWidth="2"
           />
-          {/* station-master cap */}
-          <path d="M32 31 Q48 16 64 31 Z" fill="#1f5f8b" />
-          <rect x="29" y="29" width="38" height="5" rx="2.5" fill="#16405e" />
-          <circle cx="48" cy="24" r="3" fill="#f2b705" />
-          {/* eyes */}
-          <ellipse className="mascot-eye" cx="39" cy="49" rx="3.4" ry="4.2" fill="#16202a" />
-          <ellipse className="mascot-eye" cx="57" cy="49" rx="3.4" ry="4.2" fill="#16202a" />
-          <circle cx="40.2" cy="47.5" r="1.2" fill="#fff" />
-          <circle cx="58.2" cy="47.5" r="1.2" fill="#fff" />
+          {/* station-master cap, tilted */}
+          <g transform="rotate(-8 50 28)">
+            <path d="M35 30 Q50 14 65 30 Z" fill="#1a56db" />
+            <rect x="32" y="28" width="36" height="5" rx="2.5" fill="#0f3a9c" />
+            <circle cx="50" cy="22" r="3" fill="#fbbf24" />
+          </g>
+          {/* big shiny eyes */}
+          <g className="mascot-eye">
+            <ellipse cx="39" cy="54" rx="5.2" ry="6.2" fill="#0f172a" />
+            <ellipse cx="59" cy="54" rx="5.2" ry="6.2" fill="#0f172a" />
+            <circle cx="41" cy="51.5" r="2" fill="#fff" />
+            <circle cx="61" cy="51.5" r="2" fill="#fff" />
+            <circle cx="37.6" cy="57" r="0.9" fill="#fff" />
+            <circle cx="57.6" cy="57" r="0.9" fill="#fff" />
+          </g>
           {mood === 'worried' && (
             <path
-              d="M34 41 L43 43 M62 41 L53 43"
-              stroke="#16202a"
+              d="M32 44 L43 46 M66 44 L55 46"
+              stroke="#0f172a"
               strokeWidth="2"
               strokeLinecap="round"
             />
           )}
-          {/* cheeks */}
-          <ellipse cx="32" cy="57" rx="4" ry="2.5" fill="#ff9eb1" opacity="0.7" />
-          <ellipse cx="64" cy="57" rx="4" ry="2.5" fill="#ff9eb1" opacity="0.7" />
-          <path d={mouth} stroke="#16202a" strokeWidth="2.4" fill="none" strokeLinecap="round" />
-          {mood === 'sad' && <path d="M62 53 q2 5 0 7 q-2 -2 0 -7" fill="#7cc4ff" />}
+          {/* rosy cheeks */}
+          <ellipse cx="30" cy="63" rx="5" ry="3" fill="#ff8fab" opacity="0.65" />
+          <ellipse cx="68" cy="63" rx="5" ry="3" fill="#ff8fab" opacity="0.65" />
+          <path
+            d={mouth}
+            transform="translate(1 4)"
+            stroke="#0f172a"
+            strokeWidth="2.4"
+            fill="none"
+            strokeLinecap="round"
+          />
+          {mood === 'sad' && <path d="M66 58 q2.5 6 0 8 q-2.5 -2 0 -8" fill="#60a5fa" />}
+          {mood === 'happy' && (
+            <path
+              className="mascot-spark"
+              d="M84 30 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 z"
+              fill="#fbbf24"
+            />
+          )}
         </g>
       </svg>
       {speak && <span className="mascot-bubble">{LINES[mood]}</span>}
