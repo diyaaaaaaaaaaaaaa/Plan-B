@@ -44,13 +44,12 @@ const fenceCondition = (epoch: number | undefined) =>
 
 const ttlFromNow = () => Math.floor(Date.now() / 1000) + TTL_DAYS * 86400;
 
-/** Readings and snapshots carry optional fields (no station reported yet, no RailRadar reason): drop them, don't throw. */
+/** Optional fields (no station reported yet, no RailRadar reason, no `lastReportedAt`) are left out, not rejected. */
 export const MARSHALL_OPTIONS = { removeUndefinedValues: true } as const;
+export const docClient = () =>
+  DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: MARSHALL_OPTIONS });
 
-export function dynamoPollStore(
-  table: string,
-  ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: MARSHALL_OPTIONS }),
-): PollStore {
+export function dynamoPollStore(table: string, ddb = docClient()): PollStore {
   const newest = async (id: string, prefix: string, limit: number) =>
     (
       await ddb.send(

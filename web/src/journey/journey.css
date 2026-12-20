@@ -480,3 +480,257 @@ select:focus-visible {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* A cancelled or short-terminated leg: striped and faded, never shown as running. */
+.tl-stopped {
+  background: repeating-linear-gradient(45deg, var(--cancel-bg) 0 6px, #fff 6px 12px) !important;
+  outline: 2px dashed var(--cancel);
+}
+.stopped {
+  color: var(--cancel);
+}
+.leg-main {
+  font-size: 1.15rem;
+  margin: 0.2rem 0 0.5rem;
+}
+.leg-main strong {
+  font-size: 1.4rem;
+}
+.leg-facts {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  color: #34414d;
+}
+.leg-facts li {
+  margin: 0.3rem 0;
+}
+
+/* ---- Plan B panel (B5) ---- */
+.planb-panel {
+  margin-top: 1.2rem;
+}
+.pb-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.6rem 0 0;
+  display: grid;
+  gap: 0.8rem;
+}
+.pb-card {
+  min-width: 0;
+  border: 1px solid #d5dde3;
+  border-radius: 0.7rem;
+  padding: 0.85rem 0.95rem;
+  background: #fff;
+}
+.pb-best {
+  border: 2px solid #1f6f43;
+}
+.pb-head {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+}
+.pb-head h4 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.pb-head p {
+  margin: 0.1rem 0 0;
+}
+.pb-rank {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  background: #eef2f5;
+}
+.pb-best .pb-rank {
+  background: #1f6f43;
+  color: #fff;
+}
+.pb-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.8rem;
+  align-items: baseline;
+  margin: 0.7rem 0 0.2rem;
+  font-size: 1.05rem;
+}
+.pb-times strong {
+  font-size: 1.3rem;
+}
+.pb-shift {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #8a4b00;
+}
+.pb-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.1rem 0.8rem;
+  margin: 0.7rem 0;
+}
+.pb-facts dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin-bottom: 0.35rem !important;
+}
+/* Wider screens: labels beside values. */
+@media (min-width: 40rem) {
+  .pb-facts {
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    gap: 0.35rem 0.8rem;
+  }
+  .pb-facts dd {
+    margin-bottom: 0 !important;
+  }
+}
+.pb-facts dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding-top: 0.15rem;
+}
+.pb-facts dd {
+  margin: 0;
+}
+.pb-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+}
+.pb-chip {
+  border-radius: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.pb-available {
+  background: #dff3e6;
+  color: #1f6f43;
+}
+.pb-rac {
+  background: #fff1d6;
+  color: #8a4b00;
+}
+.pb-waitlist,
+.pb-none {
+  background: #fbe3e3;
+  color: #9b1c1c;
+}
+.pb-unknown {
+  background: #eef2f5;
+  color: #34414d;
+}
+.pb-formation {
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+  word-break: break-word;
+}
+.pb-why,
+.pb-warn {
+  margin: 0.3rem 0;
+  padding-left: 1.1rem;
+}
+.pb-warn li {
+  color: #8a4b00;
+}
+.pb-score,
+.pb-stops {
+  margin: 0.5rem 0;
+}
+.pb-score summary,
+.pb-stops summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.pb-score ul {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+.pb-score li {
+  display: grid;
+  grid-template-columns: minmax(7rem, 9.5rem) minmax(0, 1fr) 2.2rem;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.25rem 0;
+  font-size: 0.9rem;
+}
+.pb-bar {
+  height: 0.55rem;
+  background: #eef2f5;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+.pb-bar i {
+  display: block;
+  height: 100%;
+  background: #2b6cb0;
+}
+.pb-book {
+  display: inline-block;
+  margin-top: 0.4rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.5rem;
+  background: #1b4f8a;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 600;
+}
+.preview-note {
+  background: #fff6db;
+  border: 1px solid #e2c36b;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.8rem;
+}
+
+/* ---- Route map (B6) ---- */
+.pb-map {
+  margin: 0.5rem 0;
+}
+.rm-map {
+  height: 18rem;
+  border-radius: 0.6rem;
+  overflow: hidden;
+  border: 1px solid #d5dde3;
+  margin-top: 0.5rem;
+}
+@media (min-width: 40rem) {
+  .rm-map {
+    height: 24rem;
+  }
+}
+.rm-pin {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px #1b4f8a;
+  cursor: pointer;
+}
+.rm-board {
+  background: #1f6f43;
+}
+.rm-alight {
+  background: #9b1c1c;
+}
+
+/* ---- Hindi voice note (B8) ---- */
+.voice {
+  border: 1px solid #d5dde3;
+  border-radius: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  margin: 0.8rem 0;
+}
+.voice p {
+  margin: 0 0 0.4rem;
+}
+.voice audio {
+  width: 100%;
+}

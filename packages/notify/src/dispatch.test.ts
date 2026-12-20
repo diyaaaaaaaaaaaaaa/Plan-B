@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AlertEvent, NotifyRecord } from '@fogmode/core';
 import { notifyEmail, notifyWhatsApp, type NotifyConfig, type WhatsAppDeps } from './dispatch.js';
-import { alertEvent } from './fixtures.js';
+import { alertEvent, planBOption } from './fixtures.js';
 import type { NotifyProfile } from './recipients.js';
 
 const cfg: NotifyConfig = {
@@ -179,5 +179,70 @@ describe('notifyWhatsApp', () => {
     await notifyWhatsApp(alertEvent(), m.d, cfg);
     expect(await notifyWhatsApp(alertEvent(), m.d, cfg)).toEqual([]);
     expect(m.was).toHaveLength(2);
+  });
+});
+
+describe('Plan B emails (B7)', () => {
+  it('tells WhatsApp-connected recipients they can reply 1, 2 or 3', async () => {
+    const e = alertEvent({
+      state: 'LIKELY_MISSED',
+      planB: {
+        generatedAt: '2026-12-20T04:51:00.000Z',
+        trigger: { state: 'LIKELY_MISSED', at: '2026-12-20T04:51:00.000Z' },
+        options: [planBOption(1), planBOption(2)],
+      },
+    });
+    e.recipients = e.recipients.filter((r) => r.role === 'traveller');
+    const on = deps({ whatsapp: verified });
+    await notifyEmail(e, on.d, cfg);
+    expect(on.emails[0]!.text).toContain(
+      'To choose, reply 1, 2 or 3 on WhatsApp, or open the journey page.',
+    );
+    const off = deps({});
+    await notifyEmail(e, off.d, cfg);
+    expect(off.emails[0]!.text).toContain('To choose, open the journey page.');
+  });
+});
+
+describe('Hindi voice notes (B8)', () => {
+  const missed = () => {
+    const e = alertEvent({ state: 'LIKELY_MISSED' });
+    e.recipients = e.recipients.filter((r) => r.role === 'traveller');
+    return e;
+  };
+  const note = { ogg: 'voice/j1/x_LIKELY_MISSED.ogg', mp3: 'voice/j1/x_LIKELY_MISSED.mp3' };
+
+  it('points email readers to the voice note on the journey page', async () => {
+    const m = deps({ whatsapp: verified });
+    m.d.voiceNote = async () => note;
+    await notifyEmail(missed(), m.d, cfg);
+    expect(m.emails[0]!.text).toContain('🔊 Hindi voice note: listen on the journey page');
+  });
+
+  it('still sends the alert when making the voice note fails', async () => {
+    const m = deps({ whatsapp: verified });
+    m.d.voiceNote = async () => {
+      throw new Error('Polly down');
+    };
+    const [r] = await notifyEmail(missed(), m.d, cfg);
+    expect(r!.status).toBe('sent');
+    expect(m.emails[0]!.text).not.toContain('voice note');
+  });
+
+  it('sends the OGG as a second WhatsApp message in free-form mode only', async () => {
+    const sentVoice: string[] = [];
+    const m = deps({ whatsapp: verified });
+    m.d.voiceNote = async () => note;
+    m.d.sendWhatsAppVoice = async (_to, key) => (sentVoice.push(key), 'MMvoice');
+    await notifyWhatsApp(missed(), m.d, { ...cfg, mode: 'freeform' });
+    expect(sentVoice).toEqual([note.ogg]);
+    expect(m.slots()).toBe(2); // text + voice each wait for a Twilio slot
+
+    const t = deps({ whatsapp: verified });
+    let made = 0;
+    t.d.voiceNote = async () => (made++, note);
+    t.d.sendWhatsAppVoice = async () => 'x';
+    await notifyWhatsApp(missed(), t.d, cfg); // template mode
+    expect(made).toBe(0);
   });
 });

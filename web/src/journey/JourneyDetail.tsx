@@ -1,8 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { GetJourneyResponse, LegSnapshot, ReplayClock } from '@fogmode/core';
-import { getJourney, stopJourney } from './api';
-import { delayLabel, istDateTime, istTime, STATE_BLURB, STATE_LABEL } from './format';
+import { getJourney, getRoute, stopJourney } from './api';
+import {
+  ageLabel,
+  connectionSummary,
+  delayLabel,
+  tidyReason,
+  istDateTime,
+  istTime,
+  legStopped,
+  STATE_LABEL,
+  STOPPED_LABEL,
+  trendLabel,
+  trendMin,
+} from './format';
+import { PlanBPanel } from './PlanBPanel';
 import { ReplayControls } from './ReplayControls';
+import { VoiceNote } from './VoiceNote';
 import { SourceAge } from './SourceAge';
 import { Timeline } from './Timeline';
 
@@ -12,42 +26,48 @@ function LegCard({
   stationName,
   now,
   kind,
+  stopped,
 }: {
   title: string;
   leg: LegSnapshot;
   stationName: string;
   now: number;
   kind: 'arrives' | 'leaves';
+  stopped: 'cancelled' | 'short-terminated' | null;
 }) {
+  const trend = trendLabel(trendMin(leg));
+  const verb = kind === 'arrives' ? 'Reaches' : 'Leaves';
   return (
     <div className="legcard">
       <h3>{title}</h3>
-      <dl>
-        <dt>Delay</dt>
-        <dd>
-          <strong>{delayLabel(leg.delayMin)}</strong>{' '}
-          <SourceAge source={leg.source} at={leg.observedAt} now={now} />
-        </dd>
-        <dt>
-          Timetable {kind === 'arrives' ? 'arrival' : 'departure'} at {stationName}
-        </dt>
-        <dd>{istTime(leg.scheduled)}</dd>
-        <dt>Expected (tentative)</dt>
-        <dd>
-          <strong>{istTime(leg.projected)}</strong>
-        </dd>
-        <dt>Last report</dt>
-        <dd>
-          {leg.lastReportedAt ? (
-            <>
-              {leg.lastReportedStation ? `${leg.lastReportedStation}, ` : ''}
-              {istTime(leg.lastReportedAt)} IST
-            </>
-          ) : (
-            'The train has not reported a position'
-          )}
-        </dd>
-      </dl>
+      {stopped ? (
+        <p className="leg-main stopped">
+          {STOPPED_LABEL[stopped]}:{' '}
+          {kind === 'arrives' ? `will not reach ${stationName}` : `will not leave ${stationName}`}
+        </p>
+      ) : (
+        <p className="leg-main">
+          {verb} {stationName} <strong>{istTime(leg.projected)}</strong>{' '}
+          <span className="muted small">(expected)</span>
+        </p>
+      )}
+      <ul className="leg-facts">
+        <li>Timetable: {istTime(leg.scheduled)}</li>
+        {!stopped && (
+          <li>
+            Running <strong>{delayLabel(leg.delayMin)}</strong> now
+            {trend && <>, {trend}</>}
+          </li>
+        )}
+        <li>
+          {leg.lastReportedAt
+            ? `Last seen${leg.lastReportedStation ? ` at ${leg.lastReportedStation}` : ''} at ${istTime(leg.lastReportedAt)} (${ageLabel(leg.lastReportedAt, now)})`
+            : 'Has not reported a position yet'}
+        </li>
+        <li>
+          Data: <SourceAge source={leg.source} at={leg.observedAt} now={now} />
+        </li>
+      </ul>
     </div>
   );
 }
@@ -123,15 +143,25 @@ export function JourneyDetail({ id }: { id: string }) {
         <>
           <div className={`hero hero-${latest.state}`}>
             <span className={`badge badge-${latest.state} big`}>{STATE_LABEL[latest.state]}</span>
-            <p className="blurb">{STATE_BLURB[latest.state]}</p>
+            <p className="blurb">
+              {connectionSummary(
+                latest,
+                { 1: legStopped(latest, 1), 2: legStopped(latest, 2) },
+                ic,
+              )}
+            </p>
             <p className="muted">
               Checked {istDateTime(latest.at)} IST{replayClock ? ' (replay time)' : ''}. Times are
               expected, not guaranteed.
             </p>
           </div>
 
+          {(latest.state === 'LIKELY_MISSED' || latest.state === 'CANCELLED') && (
+            <VoiceNote journeyId={j.id} refreshKey={latest.at} />
+          )}
+
           <h3>Time at {ic}</h3>
-          <Timeline s={latest} />
+          <Timeline s={latest} stopped={{ 1: legStopped(latest, 1), 2: legStopped(latest, 2) }} />
           <p className="muted small">
             Gap worked out from: {latest.leg1.trainNo}{' '}
             <SourceAge source={latest.leg1.source} at={latest.leg1.observedAt} now={now} />,{' '}
@@ -143,7 +173,7 @@ export function JourneyDetail({ id }: { id: string }) {
           <h3>Why</h3>
           <ul className="reasons">
             {latest.reasons.map((r, i) => (
-              <li key={`${r.code}${i}`}>{r.text}</li>
+              <li key={`${r.code}${i}`}>{tidyReason(r.text)}</li>
             ))}
           </ul>
 
@@ -154,6 +184,7 @@ export function JourneyDetail({ id }: { id: string }) {
               stationName={ic}
               now={now}
               kind="arrives"
+              stopped={legStopped(latest, 1)}
             />
             <LegCard
               title={`Train ${latest.leg2.trainNo} (leg 2)`}
@@ -161,6 +192,7 @@ export function JourneyDetail({ id }: { id: string }) {
               stationName={ic}
               now={now}
               kind="leaves"
+              stopped={legStopped(latest, 2)}
             />
           </div>
         </>
@@ -175,15 +207,24 @@ export function JourneyDetail({ id }: { id: string }) {
         </div>
       )}
 
-      {latest && latest.state !== 'SAFE' && (
-        <div className="planb">
-          <h3>Plan B</h3>
-          {data.planB ? (
-            <p>Alternatives are ready ({data.planB.options.length}).</p>
-          ) : (
-            <p className="muted">No Plan B yet. It is built when the connection is at risk.</p>
-          )}
-        </div>
+      {data.planB && data.planB.options.length > 0 ? (
+        <PlanBPanel
+          planB={data.planB}
+          now={now}
+          name={nm}
+          loadRoute={(trainNo) => getRoute(j.id, trainNo)}
+        />
+      ) : (
+        latest &&
+        latest.state !== 'SAFE' && (
+          <div className="planb">
+            <h3>Plan B</h3>
+            <p className="muted">
+              No Plan B yet. It is built when the connection is likely missed or a train is
+              cancelled.
+            </p>
+          </div>
+        )
       )}
 
       <h3>Who gets alerts</h3>
