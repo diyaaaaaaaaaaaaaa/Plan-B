@@ -18,6 +18,7 @@ const FUNCTIONS = [
   { name: 'notify-email', entry: 'services/notify-email/src/handler.ts' },
   { name: 'notify-whatsapp', entry: 'services/notify-whatsapp/src/handler.ts' },
   { name: 'email-optout', entry: 'services/email-optout/src/handler.ts' },
+  { name: 'voice-notes', entry: 'services/voice-notes/src/handler.ts' },
 ];
 
 for (const { name, entry } of FUNCTIONS) {

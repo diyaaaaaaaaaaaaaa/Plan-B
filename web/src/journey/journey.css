@@ -720,3 +720,17 @@ select:focus-visible {
 .rm-alight {
   background: #9b1c1c;
 }
+
+/* ---- Hindi voice note (B8) ---- */
+.voice {
+  border: 1px solid #d5dde3;
+  border-radius: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  margin: 0.8rem 0;
+}
+.voice p {
+  margin: 0 0 0.4rem;
+}
+.voice audio {
+  width: 100%;
+}

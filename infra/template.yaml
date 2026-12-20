@@ -473,6 +473,11 @@ Resources:
           WA_JOIN_PHRASE: !Ref WhatsAppJoinPhrase
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - S3CrudPolicy: { BucketName: !Ref Bucket } # voice notes under voice/
+        - Statement:
+            - Effect: Allow
+              Action: polly:SynthesizeSpeech
+              Resource: '*'
         - Statement:
             - Effect: Allow
               Action: ses:SendEmail
@@ -507,6 +512,11 @@ Resources:
           WHATSAPP_CONTENT_SID: !Ref WhatsAppContentSid
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - S3CrudPolicy: { BucketName: !Ref Bucket } # voice notes under voice/
+        - Statement:
+            - Effect: Allow
+              Action: polly:SynthesizeSpeech
+              Resource: '*'
         - Statement:
             - Effect: Allow
               Action: ses:SendEmail
@@ -550,6 +560,27 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub /aws/lambda/${EmailOptOutFunction}
+      RetentionInDays: 14
+
+  # Hindi voice notes (B8): the journey page lists a journey's notes with short-lived links.
+  VoiceNotesFunction:
+    Type: AWS::Serverless::Function
+    # Bundled by `npm run bundle`; no BuildMethod.
+    Properties:
+      CodeUri: ../.build/voice-notes/
+      Handler: handler.handler
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref Table }
+        - S3ReadPolicy: { BucketName: !Ref Bucket }
+      Events:
+        List:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: '/journeys/{id}/voice', Method: GET }
+
+  VoiceNotesLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${VoiceNotesFunction}
       RetentionInDays: 14
 
   # Route map (B6): Amazon Location Maps API key. Browser-side by design, locked to MapReferrers.

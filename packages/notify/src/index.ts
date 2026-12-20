@@ -6,3 +6,5 @@ export * from './ratelimit.js';
 export * from './email-ses.js';
 export * from './ddb.js';
 export * from './templates/alert.js';
+export * from './voice.js';
+export * from './voice-aws.js';

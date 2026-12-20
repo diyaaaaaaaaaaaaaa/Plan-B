@@ -5,6 +5,7 @@ import type {
   ListJourneysResponse,
   ReplayAction,
   ReplaySpeed,
+  RiskState,
   RouteResponse,
   SetReplayResponse,
 } from '@fogmode/core';
@@ -54,5 +55,12 @@ export const getRoute = (id: string, trainNo: string) =>
     'GET',
     `/journeys/${encodeURIComponent(id)}/planb/${encodeURIComponent(trainNo)}/route`,
   );
+export interface VoiceNote {
+  at: string;
+  state: RiskState;
+  url: string;
+}
+export const getVoiceNotes = (id: string) =>
+  call<{ notes: VoiceNote[] }>('GET', `/journeys/${encodeURIComponent(id)}/voice`);
 export const setReplay = (id: string, b: { action?: ReplayAction; speed?: ReplaySpeed }) =>
   call<SetReplayResponse>('POST', `/journeys/${encodeURIComponent(id)}/replay`, b);

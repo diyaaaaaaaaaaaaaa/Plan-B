@@ -17,7 +17,9 @@ export function isValidTwilioSignature(
 }
 
 export type WhatsAppContent =
-  { body: string } | { contentSid: string; contentVariables: Record<string, string> };
+  | { body: string }
+  | { mediaUrl: string }
+  | { contentSid: string; contentVariables: Record<string, string> };
 
 /** Sends a WhatsApp message (free-form body or Content template); returns the Twilio message SID. */
 export async function sendWhatsApp(
@@ -26,13 +28,15 @@ export async function sendWhatsApp(
   toE164: string,
   content: string | WhatsAppContent,
 ): Promise<string> {
-  const c = typeof content === 'string' ? { body: content } : content;
+  const c: WhatsAppContent = typeof content === 'string' ? { body: content } : content;
   const msg = await twilio(creds.accountSid, creds.authToken).messages.create({
     from: `whatsapp:${fromE164}`,
     to: `whatsapp:${toE164}`,
     ...('body' in c
       ? { body: c.body }
-      : { contentSid: c.contentSid, contentVariables: JSON.stringify(c.contentVariables) }),
+      : 'mediaUrl' in c
+        ? { mediaUrl: [c.mediaUrl] as string[] }
+        : { contentSid: c.contentSid, contentVariables: JSON.stringify(c.contentVariables) }),
   });
   return msg.sid;
 }

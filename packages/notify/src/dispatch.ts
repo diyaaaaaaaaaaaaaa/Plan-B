@@ -21,10 +21,26 @@ export interface NotifyDeps {
   sendEmail(to: string, r: Rendered): Promise<string>;
   /** No-login link that turns email alerts off for this recipient. */
   optOutUrl(sub: string, role: Target['role']): Promise<string>;
+  /** Hindi voice note for this alert (made once, shared by both notifiers); null when none applies. */
+  voiceNote?(e: AlertEvent): Promise<{ ogg: string; mp3: string } | null>;
+}
+
+/** A voice note must never block or break an alert. */
+async function safeVoice(e: AlertEvent, deps: NotifyDeps) {
+  try {
+    return (await deps.voiceNote?.(e)) ?? null;
+  } catch (err) {
+    console.warn(
+      JSON.stringify({ msg: 'voice_note_failed', alertId: e.id, error: (err as Error).message }),
+    );
+    return null;
+  }
 }
 
 export interface WhatsAppDeps extends NotifyDeps {
   sendWhatsApp(to: string, r: Rendered): Promise<string>;
+  /** Sends the voice note (OGG key) as a WhatsApp audio message; free-form mode only. */
+  sendWhatsAppVoice?(to: string, oggKey: string): Promise<string>;
   /** Waits until Twilio's 1 message / 3 s limit allows the next send. */
   waitForSlot(): Promise<void>;
 }
@@ -62,6 +78,7 @@ async function sendEmailTo(
   sub: string | undefined,
   deps: NotifyDeps,
   cfg: NotifyConfig,
+  voice = false,
 ) {
   const traveller = e.recipients.find((r) => r.role === 'traveller');
   const optOutUrl = sub ? await deps.optOutUrl(sub, t.role) : undefined;
@@ -72,6 +89,7 @@ async function sendEmailTo(
     sender: cfg.sender,
     joinPhrase: cfg.joinPhrase,
     whatsappConnected: Boolean(t.whatsapp?.verified && t.whatsapp.optedIn),
+    voiceNote: voice,
   });
   try {
     return record(e, 'email', t, 'sent', { providerMessageId: await deps.sendEmail(t.email!, r) });
@@ -95,6 +113,7 @@ export async function notifyEmail(
   const sub = travellerSub(e);
   const profile = sub ? await deps.getProfile(sub) : undefined;
   const nowMs = deps.now().getTime();
+  const voice = Boolean(await safeVoice(e, deps));
   const out: NotifyRecord[] = [];
   for (const t of targets(e, profile)) {
     const k = key(e, 'email', t.role);
@@ -105,12 +124,12 @@ export async function notifyEmail(
       if (!wantsWindowReminder(e, t, cfg, nowMs)) continue;
       rec =
         t.email && !t.emailOptedOut
-          ? await sendEmailTo(e, t, sub, deps, cfg)
+          ? await sendEmailTo(e, t, sub, deps, cfg, voice)
           : record(e, 'email', t, 'skipped', {
               skipReason: t.email ? 'channel_disabled' : 'no_address',
             });
     } else if (d.send) {
-      rec = await sendEmailTo(e, t, sub, deps, cfg);
+      rec = await sendEmailTo(e, t, sub, deps, cfg, voice);
     } else if (needsEmailFallback(t)) {
       continue; // the WhatsApp notifier emails this recipient if WhatsApp doesn't deliver
     } else {
@@ -130,6 +149,8 @@ export async function notifyWhatsApp(
   if (e.kind === 'WINDOW_REMINDER') return []; // email only
   const sub = travellerSub(e);
   const profile = sub ? await deps.getProfile(sub) : undefined;
+  // Templates cannot carry our audio, so the voice note goes on WhatsApp only in free-form mode.
+  const voice = cfg.mode === 'freeform' ? await safeVoice(e, deps) : null;
   const nowMs = deps.now().getTime();
   const traveller = e.recipients.find((r) => r.role === 'traveller');
   const out: NotifyRecord[] = [];
@@ -145,6 +166,22 @@ export async function notifyWhatsApp(
         rec = record(e, 'whatsapp', t, 'sent', {
           providerMessageId: await deps.sendWhatsApp(t.phone!, r),
         });
+        if (voice && deps.sendWhatsAppVoice) {
+          // A separate message after the text (WhatsApp may not allow text with audio).
+          await deps.waitForSlot();
+          try {
+            const sid = await deps.sendWhatsAppVoice(t.phone!, voice.ogg);
+            console.log(JSON.stringify({ msg: 'voice_note_sent', role: t.role, sid }));
+          } catch (err) {
+            console.warn(
+              JSON.stringify({
+                msg: 'voice_note_send_failed',
+                role: t.role,
+                error: (err as Error).message,
+              }),
+            );
+          }
+        }
       } catch (err) {
         rec = record(e, 'whatsapp', t, 'failed', { error: (err as Error).message.slice(0, 300) });
       }
@@ -157,7 +194,7 @@ export async function notifyWhatsApp(
     // Never drop an alert silently: if WhatsApp didn't deliver, email it.
     const ek = key(e, 'email', t.role);
     if (rec.status !== 'sent' && needsEmailFallback(t) && !(await deps.hasRecord(ek))) {
-      const er = await sendEmailTo(e, t, sub, deps, cfg);
+      const er = await sendEmailTo(e, t, sub, deps, cfg, Boolean(await safeVoice(e, deps)));
       await deps.putRecord(ek, er);
       out.push(er);
     }

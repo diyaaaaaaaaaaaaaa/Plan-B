@@ -16,6 +16,7 @@ import {
 } from './format';
 import { PlanBPanel } from './PlanBPanel';
 import { ReplayControls } from './ReplayControls';
+import { VoiceNote } from './VoiceNote';
 import { SourceAge } from './SourceAge';
 import { Timeline } from './Timeline';
 
@@ -154,6 +155,10 @@ export function JourneyDetail({ id }: { id: string }) {
               expected, not guaranteed.
             </p>
           </div>
+
+          {(latest.state === 'LIKELY_MISSED' || latest.state === 'CANCELLED') && (
+            <VoiceNote journeyId={j.id} refreshKey={latest.at} />
+          )}
 
           <h3>Time at {ic}</h3>
           <Timeline s={latest} stopped={{ 1: legStopped(latest, 1), 2: legStopped(latest, 2) }} />

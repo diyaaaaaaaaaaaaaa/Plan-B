@@ -2,13 +2,21 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { SESv2Client } from '@aws-sdk/client-sesv2';
 import type { AlertEvent } from '@fogmode/core';
-import { ddbNotifyStore, notifyEmail, sendSesEmail, type WhatsAppMode } from '@fogmode/notify';
+import {
+  awsVoiceDeps,
+  ddbNotifyStore,
+  ensureVoiceNote,
+  notifyEmail,
+  sendSesEmail,
+  type WhatsAppMode,
+} from '@fogmode/notify';
 
 const env = (k: string) => process.env[k]!;
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
   marshallOptions: { removeUndefinedValues: true },
 });
 const ses = new SESv2Client({});
+const voice = awsVoiceDeps(env('BUCKET_NAME'));
 const cfg = {
   mode: env('WHATSAPP_MODE') as WhatsAppMode,
   sender: env('TWILIO_SENDER'),
@@ -17,6 +25,7 @@ const cfg = {
 const deps = {
   ...ddbNotifyStore(ddb, env('TABLE_NAME'), env('API_URL')),
   now: () => new Date(),
+  voiceNote: (e: AlertEvent) => ensureVoiceNote(e, voice),
   sendEmail: (to: string, r: Parameters<typeof sendSesEmail>[3]) =>
     sendSesEmail(ses, env('SES_FROM'), to, r),
 };

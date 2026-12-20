@@ -24,6 +24,8 @@ export interface RenderCtx {
   joinPhrase?: string;
   /** The recipient can reply on WhatsApp (verified and opted in): mention "reply 1, 2 or 3". */
   whatsappConnected?: boolean;
+  /** A Hindi voice note exists for this alert (played on the journey page). */
+  voiceNote?: boolean;
 }
 
 const STATE: Record<RiskState, string> = {
@@ -262,6 +264,7 @@ export function renderAlert(e: AlertEvent, ctx: RenderCtx): Rendered {
     subject,
     facts.join('\n'),
     plan.length ? ['Plan B:', ...planBText(plan), chooseLine(ctx)].join('\n') : '',
+    ctx.voiceNote ? `🔊 Hindi voice note: listen on the journey page, ${e.journeyUrl}` : '',
     `Journey: ${e.journeyUrl}`,
     footer,
     ctx.optOutUrl ? `Stop these emails: ${ctx.optOutUrl}` : '',
@@ -272,6 +275,9 @@ export function renderAlert(e: AlertEvent, ctx: RenderCtx): Rendered {
     `<p><strong>${esc(subject)}</strong></p>`,
     `<p>${facts.map(esc).join('<br>')}</p>`,
     plan.length ? `${planBHtml(plan)}<p><strong>${esc(chooseLine(ctx))}</strong></p>` : '',
+    ctx.voiceNote
+      ? `<p>🔊 <a href="${esc(e.journeyUrl)}">Listen to the Hindi voice note on the journey page</a></p>`
+      : '',
     `<p><a href="${esc(e.journeyUrl)}">Open the journey</a></p>`,
     `<p><small>${esc(footer)}</small></p>`,
     ctx.optOutUrl

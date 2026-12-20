@@ -203,3 +203,46 @@ describe('Plan B emails (B7)', () => {
     expect(off.emails[0]!.text).toContain('To choose, open the journey page.');
   });
 });
+
+describe('Hindi voice notes (B8)', () => {
+  const missed = () => {
+    const e = alertEvent({ state: 'LIKELY_MISSED' });
+    e.recipients = e.recipients.filter((r) => r.role === 'traveller');
+    return e;
+  };
+  const note = { ogg: 'voice/j1/x_LIKELY_MISSED.ogg', mp3: 'voice/j1/x_LIKELY_MISSED.mp3' };
+
+  it('points email readers to the voice note on the journey page', async () => {
+    const m = deps({ whatsapp: verified });
+    m.d.voiceNote = async () => note;
+    await notifyEmail(missed(), m.d, cfg);
+    expect(m.emails[0]!.text).toContain('🔊 Hindi voice note: listen on the journey page');
+  });
+
+  it('still sends the alert when making the voice note fails', async () => {
+    const m = deps({ whatsapp: verified });
+    m.d.voiceNote = async () => {
+      throw new Error('Polly down');
+    };
+    const [r] = await notifyEmail(missed(), m.d, cfg);
+    expect(r!.status).toBe('sent');
+    expect(m.emails[0]!.text).not.toContain('voice note');
+  });
+
+  it('sends the OGG as a second WhatsApp message in free-form mode only', async () => {
+    const sentVoice: string[] = [];
+    const m = deps({ whatsapp: verified });
+    m.d.voiceNote = async () => note;
+    m.d.sendWhatsAppVoice = async (_to, key) => (sentVoice.push(key), 'MMvoice');
+    await notifyWhatsApp(missed(), m.d, { ...cfg, mode: 'freeform' });
+    expect(sentVoice).toEqual([note.ogg]);
+    expect(m.slots()).toBe(2); // text + voice each wait for a Twilio slot
+
+    const t = deps({ whatsapp: verified });
+    let made = 0;
+    t.d.voiceNote = async () => (made++, note);
+    t.d.sendWhatsAppVoice = async () => 'x';
+    await notifyWhatsApp(missed(), t.d, cfg); // template mode
+    expect(made).toBe(0);
+  });
+});
