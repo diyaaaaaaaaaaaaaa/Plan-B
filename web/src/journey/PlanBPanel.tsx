@@ -56,24 +56,36 @@ function MapToggle({ o, load }: { o: PlanBOption; load: RouteLoader }) {
   );
 }
 
-function Chip({ c, now, replay }: { c: ClassChip; now: number; replay: boolean }) {
+function Chip({
+  c,
+  now,
+  replay,
+  noSeats,
+}: {
+  c: ClassChip;
+  now: number;
+  replay: boolean;
+  noSeats: boolean;
+}) {
   const seat = c.seat;
   const tone = seat?.label.tone ?? 'unknown';
   return (
-    <li className={`pb-cls pb-${tone}`}>
-      <span className="pb-cls-age">
-        {seat
-          ? replay
-            ? `as recorded at ${istTime(seat.observedAt)}`
-            : `updated ${ageLabel(seat.observedAt, now)}`
-          : 'no seat data'}
-      </span>
+    <li className={`pb-cls pb-${noSeats ? 'fareonly' : tone}`}>
+      {!noSeats && (
+        <span className="pb-cls-age">
+          {seat
+            ? replay
+              ? `as recorded at ${istTime(seat.observedAt)}`
+              : `updated ${ageLabel(seat.observedAt, now)}`
+            : 'no seat data'}
+        </span>
+      )}
       <span className="pb-cls-top">
         <strong>{c.class}</strong>
         {c.fare !== undefined && <span>₹{c.fare}</span>}
         {c.tatkal && <span className="pb-tatkal">Tatkal</span>}
       </span>
-      <span className="pb-cls-seat">{seat?.label.text ?? 'Unknown'}</span>
+      {!noSeats && <span className="pb-cls-seat">{seat?.label.text ?? 'Unknown'}</span>}
     </li>
   );
 }
@@ -85,6 +97,8 @@ function Card({
   loadRoute,
   legArrival,
   replay,
+  chosen,
+  onChoose,
 }: {
   o: PlanBOption;
   now: number;
@@ -92,14 +106,19 @@ function Card({
   loadRoute?: RouteLoader;
   legArrival?: string;
   replay: boolean;
+  chosen: boolean;
+  onChoose?: (option: 1 | 2 | 3) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [chooseError, setChooseError] = useState('');
   const chips = chipsFor(o);
+  const noSeats = o.seats.length === 0;
   const shift = dayShift(o.departure.projected, o.arrival.projected);
   const spare = legArrival ? spareMin(legArrival, o.departure.projected) : undefined;
   const notes = [...o.why, ...o.warnings];
   return (
-    <li className={`pb-card${o.rank === 1 ? ' pb-best' : ''}`}>
+    <li className={`pb-card${o.rank === 1 ? ' pb-best' : ''}${chosen ? ' pb-chosen' : ''}`}>
       <header className="pb-row1">
         <span className="pb-rank" aria-label={`Option ${o.rank}`}>
           {o.rank}
@@ -138,15 +157,48 @@ function Card({
       </div>
 
       {chips.length > 0 ? (
-        <ul className="pb-classes" aria-label="Classes, fares and seats">
-          {chips.map((c) => (
-            <Chip key={c.class} c={c} now={now} replay={replay} />
-          ))}
-        </ul>
+        <>
+          <ul className="pb-classes" aria-label="Classes, fares and seats">
+            {chips.map((c) => (
+              <Chip key={c.class} c={c} now={now} replay={replay} noSeats={noSeats} />
+            ))}
+          </ul>
+          {noSeats && (
+            <p className="muted small pb-noseats">
+              Seat status not available for this train today (irctc.dev).
+            </p>
+          )}
+        </>
       ) : (
         <p className="muted small">No fare or seat data for this train.</p>
       )}
 
+      {chosen && <p className="pb-yours">✓ Your choice</p>}
+      {onChoose && o.rank <= 3 && !chosen && (
+        <>
+          <button
+            className="pb-choose"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setChooseError('');
+              try {
+                await onChoose(o.rank as 1 | 2 | 3);
+              } catch (e) {
+                setChooseError((e as Error).message);
+              }
+              setBusy(false);
+            }}
+          >
+            {busy ? 'Saving…' : `I'll take option ${o.rank}`}
+          </button>
+          {chooseError && (
+            <p role="alert" className="error small">
+              {chooseError}
+            </p>
+          )}
+        </>
+      )}
       <p className="pb-row4 small">
         {o.platform ? (
           <>
@@ -258,6 +310,8 @@ export function PlanBPanel({
   loadRoute,
   legArrival,
   replay = false,
+  chosenTrainNo,
+  onChoose,
 }: {
   planB: PlanB;
   now: number;
@@ -268,6 +322,10 @@ export function PlanBPanel({
   legArrival?: string;
   /** Replay: chips say "as recorded at HH:MM" instead of "updated X ago". */
   replay?: boolean;
+  /** Train the traveller already chose (marks its card). */
+  chosenTrainNo?: string;
+  /** Saves "option n"; omit to hide the choose buttons. */
+  onChoose?: (option: 1 | 2 | 3) => Promise<void>;
 }) {
   const [availableOnly, setAvailableOnly] = useState(false);
   const [acOnly, setAcOnly] = useState(false);
@@ -320,6 +378,8 @@ export function PlanBPanel({
               loadRoute={loadRoute}
               legArrival={legArrival}
               replay={replay}
+              chosen={o.trainNo === chosenTrainNo}
+              onChoose={onChoose}
             />
           ))}
         </ol>

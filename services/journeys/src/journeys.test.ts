@@ -9,7 +9,7 @@ import type {
   TrainDataProvider,
 } from '@fogmode/core';
 import { describe, expect, it } from 'vitest';
-import { route, type Deps, type Req, type Store } from './service.js';
+import { chooseAlternative, route, type Deps, type Req, type Store } from './service.js';
 import { validateCreate } from './validate.js';
 
 // ---------- fixtures: real schedules mapped through the real providers ----------
@@ -61,6 +61,7 @@ function memStore() {
     getJourney: async (id) => m.get(id),
     listByUser: async (sub) => [...m.values()].filter((j) => j.traveller.userSub === sub).reverse(),
     setStatus: async (id, status) => void (m.get(id)!.status = status),
+    setChosen: async (id, chosen) => void (m.get(id)!.chosenAlternative = chosen),
     detail: async (id) => ({
       history: detail.get(id)?.history ?? [],
       planB: plans.get(id) ?? null,
@@ -639,5 +640,105 @@ describe('replay journeys and POST /journeys/{id}/replay', () => {
     const r = await post('u1', { action: 'start' }, live.id);
     expect(r.statusCode).toBe(400);
     expect(body(r).code).toBe('NOT_REPLAY');
+  });
+});
+
+describe('A7: choosing a Plan B option', () => {
+  const PLAN = {
+    generatedAt: '2026-12-19T09:30:00+05:30',
+    trigger: { state: 'LIKELY_MISSED', at: '2026-12-19T09:30:00+05:30' },
+    options: [1, 2, 3].map((rank) => ({ rank, trainNo: `T${rank}`, trainName: `Train ${rank}` })),
+  } as unknown as PlanB;
+  async function setup(plan: PlanB | null = PLAN) {
+    const t = deps();
+    const a = body(await route(create(GOOD), t.d)).journey as Journey;
+    if (plan) t.plans.set(a.id, plan);
+    return { t, a };
+  }
+  const post = (id: string, option: unknown, sub = 'u1'): Req => ({
+    routeKey: 'POST /journeys/{id}/choose',
+    pathId: id,
+    claims: claims(sub),
+    body: JSON.stringify({ option }),
+  });
+
+  it('web: stores the choice on the journey and get returns it', async () => {
+    const { t, a } = await setup();
+    const r = await route(post(a.id, 2), t.d);
+    expect(r.statusCode).toBe(200);
+    expect(body(r).chosen).toMatchObject({ option: 2, trainNo: 'T2', via: 'web' });
+    const g = body(
+      await route(
+        { routeKey: 'GET /journeys/{id}', pathId: a.id, claims: claims(), body: undefined },
+        t.d,
+      ),
+    );
+    expect(g.journey.chosenAlternative).toMatchObject({ option: 2, trainNo: 'T2' });
+  });
+  it('choosing again replaces the earlier choice', async () => {
+    const { t, a } = await setup();
+    await route(post(a.id, 1), t.d);
+    await route(post(a.id, 3), t.d);
+    expect(t.m.get(a.id)!.chosenAlternative).toMatchObject({ option: 3, trainNo: 'T3' });
+  });
+  it('rejects a bad option, an option the Plan B does not have, no Plan B, and other users', async () => {
+    const { t, a } = await setup();
+    expect((await route(post(a.id, 4), t.d)).statusCode).toBe(400);
+    expect((await route(post(a.id, 'x'), t.d)).statusCode).toBe(400);
+    expect((await route(post(a.id, 1, 'u2'), t.d)).statusCode).toBe(404);
+    const two = await setup({ ...PLAN, options: PLAN.options.slice(0, 2) });
+    expect((await route(post(two.a.id, 3), two.t.d)).statusCode).toBe(400);
+    const none = await setup(null);
+    const r = await route(post(none.a.id, 1), none.t.d);
+    expect(r.statusCode).toBe(409);
+    expect(body(r).code).toBe('NO_PLAN_B');
+    expect(t.m.get(a.id)!.chosenAlternative).toBeUndefined();
+  });
+  it('WhatsApp: no journeyId means the newest active journey that has a Plan B', async () => {
+    const { t, a } = await setup();
+    const r = await chooseAlternative({ userSub: 'u1', option: 1, via: 'whatsapp' }, t.d);
+    expect(r).toMatchObject({
+      ok: true,
+      journeyId: a.id,
+      chosen: { trainNo: 'T1', via: 'whatsapp' },
+    });
+    expect(
+      await chooseAlternative({ userSub: 'nobody', option: 1, via: 'whatsapp' }, t.d),
+    ).toMatchObject({ ok: false, reason: 'journey_not_found' });
+  });
+  it("WhatsApp: reports no_plan_b / invalid_option for the user's own journey", async () => {
+    const none = await setup(null);
+    expect(
+      await chooseAlternative({ userSub: 'u1', option: 1, via: 'whatsapp' }, none.t.d),
+    ).toMatchObject({ ok: false, reason: 'journey_not_found' }); // no active journey has a Plan B
+    expect(
+      await chooseAlternative(
+        { journeyId: none.a.id, userSub: 'u1', option: 1, via: 'whatsapp' },
+        none.t.d,
+      ),
+    ).toMatchObject({ ok: false, reason: 'no_plan_b' });
+    expect(
+      await chooseAlternative({ userSub: 'u1', option: 7 as 1, via: 'whatsapp' }, none.t.d),
+    ).toMatchObject({ ok: false, reason: 'invalid_option' });
+  });
+  it('a replay choice is stamped with the replay clock, and ignores a Plan B from its future', async () => {
+    const t = deps();
+    const a = body(
+      await route(
+        create({ ...GOOD, mode: 'replay', replay: { recordedDate: '2026-12-19', speed: 10 } }),
+        t.d,
+      ),
+    ).journey as Journey;
+    t.plans.set(a.id, { ...PLAN, generatedAt: '2026-12-19T09:05:00.000+05:30' });
+    // virtual now is 06:00 (clock not started): the 09:05 plan belongs to a previous run
+    expect(
+      await chooseAlternative({ journeyId: a.id, userSub: 'u1', option: 1, via: 'web' }, t.d),
+    ).toMatchObject({ ok: false, reason: 'no_plan_b' });
+    t.plans.set(a.id, { ...PLAN, generatedAt: '2026-12-19T05:30:00.000+05:30' });
+    const r = await chooseAlternative(
+      { journeyId: a.id, userSub: 'u1', option: 1, via: 'web' },
+      t.d,
+    );
+    expect(r.chosen?.chosenAt).toBe('2026-12-19T06:00:00.000+05:30');
   });
 });

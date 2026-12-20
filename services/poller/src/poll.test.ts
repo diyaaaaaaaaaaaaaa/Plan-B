@@ -18,6 +18,7 @@ import {
   recipientsFor,
   shortTerminated,
   startMonitoring,
+  thisRunOnly,
   withCurrentReading,
   type PollDeps,
   type PollMeta,
@@ -267,6 +268,51 @@ describe('F2.6 cancelled-trains list', () => {
     await pollJourney({ ...t.deps, replayMode: true }, 'j1');
     expect(t.calls.cancel).toEqual([]);
     expect(t.saved[0]!.snapshot.state).not.toBe('CANCELLED');
+  });
+});
+
+describe('previous-run reports and the final outcome', () => {
+  const leg = (lastReportedAt: number | null, o: Partial<LiveStatus> = {}) => ({
+    live: live('12006', {
+      delayMinutes: 25,
+      lastReportedAt: 'x',
+      lastReportedStation: { name: 'KLK' },
+      ...o,
+    }),
+    notes: [] as string[],
+    lastReportedAt,
+  });
+  it('a report from before the leg departed its origin means "not started": no delay, no position, no report time', () => {
+    const l = thisRunOnly(leg(T('06:17') - 24 * 3_600_000), T('06:15'));
+    expect(l.lastReportedAt).toBeNull();
+    expect(l.live).toMatchObject({ runStatus: 'not-started', delayMinutes: 0 });
+    expect(l.live?.lastReportedStation).toBeUndefined();
+  });
+  it('a report from this run, or none at all, is left alone', () => {
+    const fresh = leg(T('06:40'));
+    expect(thisRunOnly(fresh, T('06:15'))).toBe(fresh);
+    const none = leg(null);
+    expect(thisRunOnly(none, T('06:15'))).toBe(none);
+  });
+  it('after leg 2 is due to have left, no alert is sent, not even the hourly reminder', async () => {
+    const t = setup({
+      now: '11:40',
+      journey: { ...JOURNEY, currentState: 'LIKELY_MISSED' },
+      meta: { lastAlertAt: iso('09:00') },
+      hyst: { state: 'LIKELY_MISSED' },
+      planB: {
+        generatedAt: iso('09:00'),
+        trigger: { state: 'LIKELY_MISSED', at: iso('09:00') },
+        options: [],
+      },
+      irctc: {
+        '12006': live('12006', { delayMinutes: 60, lastReportedAt: iso('11:38') }),
+        '15128': live('15128', { delayMinutes: 0, lastReportedAt: iso('11:38') }),
+      },
+    });
+    const out = await pollJourney(t.deps, 'j1');
+    expect(out).toMatchObject({ state: 'LIKELY_MISSED', alert: null });
+    expect(t.published).toHaveLength(0);
   });
 });
 

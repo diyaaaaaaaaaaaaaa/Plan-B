@@ -922,3 +922,47 @@ select:focus-visible {
   align-items: center;
   min-height: 44px;
 }
+
+.pb-cls.pb-fareonly {
+  border-color: #b8c4cd;
+  min-width: 5rem;
+}
+.pb-noseats {
+  margin: 0 0 0.3rem;
+}
+.checking {
+  font-weight: 600;
+}
+
+.chosen-banner {
+  margin-top: 1rem;
+  padding: 0.7rem 0.9rem;
+  border: 2px solid #1f6f43;
+  border-radius: 0.7rem;
+  background: #e3f3e9;
+}
+.chosen-banner p {
+  margin: 0.2rem 0 0;
+}
+.pb-chosen {
+  border: 2px solid #1f6f43;
+}
+.pb-yours {
+  margin: 0.2rem 0;
+  font-weight: 700;
+  color: #1f6f43;
+}
+.pb-choose {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 2px solid #1f6f43;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #1f6f43;
+  font-weight: 700;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.pb-choose:disabled {
+  opacity: 0.6;
+}

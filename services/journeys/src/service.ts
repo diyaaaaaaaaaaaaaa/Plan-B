@@ -8,6 +8,11 @@ import {
   type ReplayState,
   type ReplaySpeed,
   type SetReplayResponse,
+  type ChooseAlternativeCommand,
+  type ChooseAlternativeRequest,
+  type ChooseAlternativeResponse,
+  type ChooseAlternativeResult,
+  type ChosenAlternative,
   type ErrorResponse,
   type FamilyContact,
   type GetJourneyResponse,
@@ -38,6 +43,8 @@ export interface Store {
   /** Newest first. */
   listByUser(sub: string): Promise<Journey[]>;
   setStatus(id: string, status: JourneyStatus, nowIso: string): Promise<void>;
+  /** Stores (or replaces) the traveller's Plan B choice on the journey. */
+  setChosen(id: string, chosen: ChosenAlternative, nowIso: string): Promise<void>;
   /** History and notifications newest first; planB is the latest snapshot. */
   detail(
     id: string,
@@ -368,6 +375,88 @@ export async function getRoute(req: Req, d: Deps): Promise<Res> {
   } satisfies RouteResponse);
 }
 
+/** The journey's latest Plan B and the time to stamp a choice with (a replay's own virtual clock, never the wall clock). */
+async function planBAndNow(j: Journey, d: Deps): Promise<{ planB: PlanB | null; nowIso: string }> {
+  const { planB } = await d.store.detail(j.id);
+  const rs = j.mode === 'replay' && j.replay ? await d.store.getReplayState(j.id) : undefined;
+  if (rs && j.replay) {
+    const vNow = clockOf(rs, d.now(), j.replay.recordedDate).virtualNow;
+    return {
+      planB: planB && Date.parse(planB.generatedAt) <= Date.parse(vNow) ? planB : null,
+      nowIso: vNow,
+    };
+  }
+  return { planB, nowIso: new Date(d.now()).toISOString() };
+}
+
+/**
+ * A7: the traveller picked Plan B option 1/2/3 (web button or a WhatsApp reply). Without a journeyId the user's newest
+ * active journey that currently has a Plan B is meant (WhatsApp replies don't name one). Re-choosing replaces the
+ * earlier choice. Booking stays with the traveller on IRCTC.
+ */
+export async function chooseAlternative(
+  cmd: ChooseAlternativeCommand,
+  d: Deps,
+): Promise<ChooseAlternativeResult> {
+  if (![1, 2, 3].includes(cmd.option)) return { ok: false, reason: 'invalid_option' };
+  let journey: Journey | undefined;
+  let plan: { planB: PlanB | null; nowIso: string } | undefined;
+  if (cmd.journeyId) {
+    const j = await d.store.getJourney(cmd.journeyId);
+    if (j && j.traveller.userSub === cmd.userSub && j.status === 'active') {
+      journey = j;
+      plan = await planBAndNow(j, d);
+    }
+  } else {
+    for (const j of await d.store.listByUser(cmd.userSub)) {
+      if (j.status !== 'active') continue;
+      const p = await planBAndNow(j, d);
+      if (p.planB?.options.length) {
+        journey = j;
+        plan = p;
+        break;
+      }
+    }
+  }
+  if (!journey || !plan) return { ok: false, reason: 'journey_not_found' };
+  if (!plan.planB?.options.length) return { ok: false, journeyId: journey.id, reason: 'no_plan_b' };
+  const picked = plan.planB.options.find((o) => o.rank === cmd.option);
+  if (!picked) return { ok: false, journeyId: journey.id, reason: 'invalid_option' };
+  const chosen: ChosenAlternative = {
+    option: cmd.option,
+    trainNo: picked.trainNo,
+    chosenAt: plan.nowIso,
+    via: cmd.via,
+  };
+  await d.store.setChosen(journey.id, chosen, plan.nowIso);
+  return { ok: true, journeyId: journey.id, chosen };
+}
+
+/** POST /journeys/{id}/choose */
+export async function choose(req: Req, d: Deps): Promise<Res> {
+  const j = await owned(req, d);
+  if ('statusCode' in j) return j;
+  let body: Partial<ChooseAlternativeRequest>;
+  try {
+    body = JSON.parse(req.body ?? '{}') as Partial<ChooseAlternativeRequest>;
+  } catch {
+    return err(400, 'Body must be JSON', 'INVALID_JSON');
+  }
+  const option = body.option;
+  if (option !== 1 && option !== 2 && option !== 3)
+    return err(400, 'option must be 1, 2 or 3', 'INVALID_OPTION');
+  const r = await chooseAlternative(
+    { journeyId: j.id, userSub: String(req.claims?.sub), option, via: 'web' },
+    d,
+  );
+  if (r.ok && r.chosen) return json(200, { chosen: r.chosen } satisfies ChooseAlternativeResponse);
+  if (r.reason === 'no_plan_b')
+    return err(409, 'There is no Plan B to choose from yet', 'NO_PLAN_B');
+  if (r.reason === 'invalid_option')
+    return err(400, `There is no option ${option} in the current Plan B`, 'INVALID_OPTION');
+  return NOT_FOUND();
+}
+
 export async function route(req: Req, d: Deps): Promise<Res> {
   switch (req.routeKey) {
     case 'POST /journeys':
@@ -382,6 +471,8 @@ export async function route(req: Req, d: Deps): Promise<Res> {
       return setReplay(req, d);
     case 'GET /journeys/{id}/planb/{trainNo}/route':
       return getRoute(req, d);
+    case 'POST /journeys/{id}/choose':
+      return choose(req, d);
     default:
       return err(404, 'Not found');
   }

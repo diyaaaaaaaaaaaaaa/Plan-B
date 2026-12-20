@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { createAwsProvider, s3RecordingStore } from '@fogmode/providers';
-import { route } from './service.js';
+import type { ChooseAlternativeCommand } from '@fogmode/core';
+import { chooseAlternative, route, type Deps } from './service.js';
 import { dynamoStore } from './store.js';
 
 const table = process.env.TABLE_NAME!;
@@ -25,6 +26,21 @@ const monitor = {
   stop: (id: string) => invoke('stop', id),
 };
 
+const deps: Deps = {
+  store,
+  monitor,
+  recordings,
+  provider,
+  now: () => Date.now(),
+  newId: () => randomUUID(),
+};
+
+/** Direct Lambda invoke (WhatsApp replies via twilio-inbound): `{ action: 'choose', command }`. */
+interface ChooseInvoke {
+  action: 'choose';
+  command: ChooseAlternativeCommand;
+}
+
 interface HttpEvent {
   routeKey: string;
   body?: string;
@@ -32,7 +48,8 @@ interface HttpEvent {
   requestContext?: { authorizer?: { jwt?: { claims?: Record<string, unknown> } } };
 }
 
-export async function handler(event: HttpEvent) {
+export async function handler(event: HttpEvent | ChooseInvoke) {
+  if ('action' in event) return chooseAlternative(event.command, deps);
   const res = await route(
     {
       routeKey: event.routeKey,
@@ -41,7 +58,7 @@ export async function handler(event: HttpEvent) {
       claims: event.requestContext?.authorizer?.jwt?.claims,
       body: event.body,
     },
-    { store, monitor, recordings, provider, now: () => Date.now(), newId: () => randomUUID() },
+    deps,
   );
   return { ...res, headers: { 'content-type': 'application/json' } };
 }

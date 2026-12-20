@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { GetJourneyResponse, LegSnapshot, ReplayClock } from '@fogmode/core';
-import { getJourney, getRoute, stopJourney } from './api';
+import { chooseOption, getJourney, getRoute, stopJourney } from './api';
 import {
   ageLabel,
+  checkingNote,
   connectionSummary,
+  finalOutcome,
   delayLabel,
   tidyReason,
   istDateTime,
@@ -53,7 +55,7 @@ function LegCard({
       )}
       <ul className="leg-facts">
         <li>Timetable: {istTime(leg.scheduled)}</li>
-        {!stopped && (
+        {!stopped && leg.lastReportedAt && (
           <li>
             Running <strong>{delayLabel(leg.delayMin)}</strong> now
             {trend && <>, {trend}</>}
@@ -62,7 +64,7 @@ function LegCard({
         <li>
           {leg.lastReportedAt
             ? `Last seen${leg.lastReportedStation ? ` at ${leg.lastReportedStation}` : ''} at ${istTime(leg.lastReportedAt)} (${ageLabel(leg.lastReportedAt, now)})`
-            : 'Has not reported a position yet'}
+            : 'Not started yet'}
         </li>
         <li>
           Data: <SourceAge source={leg.source} at={leg.observedAt} now={now} />
@@ -114,6 +116,8 @@ export function JourneyDetail({ id }: { id: string }) {
   const names = j.stationNames;
   const ic = names[j.interchange] ?? j.interchange;
   const nm = (code: string) => names[code] ?? code;
+  const final = latest ? finalOutcome(latest, now, ic) : null;
+  const checking = latest ? checkingNote(latest) : null;
 
   return (
     <section className="detail">
@@ -141,22 +145,44 @@ export function JourneyDetail({ id }: { id: string }) {
 
       {latest ? (
         <>
-          <div className={`hero hero-${latest.state}`}>
-            <span className={`badge badge-${latest.state} big`}>{STATE_LABEL[latest.state]}</span>
-            <p className="blurb">
-              {connectionSummary(
-                latest,
-                { 1: legStopped(latest, 1), 2: legStopped(latest, 2) },
-                ic,
-              )}
-            </p>
-            <p className="muted">
-              Checked {istDateTime(latest.at)} IST{replayClock ? ' (replay time)' : ''}. Times are
-              expected, not guaranteed.
-            </p>
+          <div
+            className={`hero hero-${final ? (final.kind === 'made' ? 'SAFE' : 'LIKELY_MISSED') : latest.state}`}
+          >
+            {final ? (
+              <>
+                <span
+                  className={`badge badge-${final.kind === 'made' ? 'SAFE' : 'LIKELY_MISSED'} big`}
+                >
+                  {final.label}
+                </span>
+                <p className="blurb">{final.text}</p>
+                <p className="muted">
+                  Final: no more alerts for this journey. Last check {istDateTime(latest.at)} IST
+                  {replayClock ? ' (replay time)' : ''}.
+                </p>
+              </>
+            ) : (
+              <>
+                <span className={`badge badge-${latest.state} big`}>
+                  {STATE_LABEL[latest.state]}
+                </span>
+                {checking && <span className="checking"> · {checking}</span>}
+                <p className="blurb">
+                  {connectionSummary(
+                    latest,
+                    { 1: legStopped(latest, 1), 2: legStopped(latest, 2) },
+                    ic,
+                  )}
+                </p>
+                <p className="muted">
+                  Checked {istDateTime(latest.at)} IST{replayClock ? ' (replay time)' : ''}. Times
+                  are expected, not guaranteed.
+                </p>
+              </>
+            )}
           </div>
 
-          {(latest.state === 'LIKELY_MISSED' || latest.state === 'CANCELLED') && (
+          {!final && (latest.state === 'LIKELY_MISSED' || latest.state === 'CANCELLED') && (
             <VoiceNote journeyId={j.id} refreshKey={latest.at} />
           )}
 
@@ -207,6 +233,22 @@ export function JourneyDetail({ id }: { id: string }) {
         </div>
       )}
 
+      {j.chosenAlternative && (
+        <div className="chosen-banner" role="status">
+          <strong>
+            You chose option {j.chosenAlternative.option}:{' '}
+            {data.planB?.options.find((o) => o.trainNo === j.chosenAlternative!.trainNo)
+              ?.trainName ?? ''}{' '}
+            ({j.chosenAlternative.trainNo})
+          </strong>
+          <p className="small">
+            Saved {istDateTime(j.chosenAlternative.chosenAt)} IST
+            {j.chosenAlternative.via === 'whatsapp' ? ' from your WhatsApp reply' : ' on this page'}
+            {replayClock ? ' (replay time)' : ''}. Fog Mode does not book: book it on IRCTC.
+          </p>
+        </div>
+      )}
+
       {data.planB && data.planB.options.length > 0 ? (
         <PlanBPanel
           planB={data.planB}
@@ -215,6 +257,15 @@ export function JourneyDetail({ id }: { id: string }) {
           loadRoute={(trainNo) => getRoute(j.id, trainNo)}
           legArrival={latest?.leg1.projected}
           replay={!!replayClock}
+          chosenTrainNo={j.chosenAlternative?.trainNo}
+          onChoose={
+            j.status === 'active' && !final
+              ? async (option) => {
+                  await chooseOption(j.id, option);
+                  await load();
+                }
+              : undefined
+          }
         />
       ) : (
         latest &&

@@ -250,6 +250,9 @@ Resources:
         GetRoute:
           Type: HttpApi
           Properties: { ApiId: !Ref Api, Path: '/journeys/{id}/planb/{trainNo}/route', Method: GET }
+        ChooseAlternative:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: '/journeys/{id}/choose', Method: POST }
 
   JourneysLogGroup:
     Type: AWS::Logs::LogGroup
@@ -508,12 +511,16 @@ Resources:
       Environment:
         Variables:
           TWILIO_SENDER: !Ref TwilioSender
+          JOURNEYS_NAME: !Ref JourneysFunction # A7: option replies are handed to the journeys function
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Table }
         - Statement:
             - Effect: Allow
               Action: ssm:GetParameter
               Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/twilio/*
+            - Effect: Allow
+              Action: lambda:InvokeFunction
+              Resource: !GetAtt JourneysFunction.Arn
       Events:
         Inbound:
           Type: HttpApi

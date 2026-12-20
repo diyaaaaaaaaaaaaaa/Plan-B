@@ -236,13 +236,17 @@ export async function pollJourney(deps: PollDeps, journeyId: string): Promise<Po
     prevState !== null &&
     ACTIVE.includes(prevState) &&
     (scheduledArrival - now) / MIN <= CRITICAL_WINDOW_MIN;
-  const [l1, l2] = await Promise.all([
+  const [raw1, raw2] = await Promise.all([
     fetchLeg(deps.irctc, deps.railradar, s1, j.leg1.trainNo, j.leg1.startDate, { now, critical }),
     fetchLeg(deps.irctc, deps.railradar, s2, j.leg2.trainNo, j.leg2.startDate, {
       now,
       critical: false,
     }),
   ]);
+  // A report older than the leg's own origin departure belongs to the previous run of that train: this run has not started.
+  const origin2 = stopOf(s2, s2.stops[0]?.code ?? '');
+  const l1 = thisRunOnly(raw1, originDeparture);
+  const l2 = thisRunOnly(raw2, at(origin2?.departure, origin2?.departureDay, j.leg2.startDate));
   for (const n of [...l1.notes, ...l2.notes]) log({ event: 'poll_note', journeyId: j.id, note: n });
   // F2.6: the cancelled-trains list. Replay has no recorded lists (nothing records them), so it relies on live-status
   // exceptions and never calls the live provider.
@@ -307,13 +311,17 @@ export async function pollJourney(deps: PollDeps, journeyId: string): Promise<Po
     assessment.state === 'CANCELLED'
       ? await store.latestPlanB(j.id)
       : null;
-  const kind = alertKindFor({
-    previous: prevState,
-    assessment,
-    lastAlertAt: lastAlertMs,
-    now,
-    hasPlanB: planB !== null,
-  });
+  // Once leg 2 is due to have left, the outcome is final: no alerts (the engine also freezes the state).
+  const departed = now >= assessment.leg2ProjectedDeparture;
+  const kind = departed
+    ? null
+    : alertKindFor({
+        previous: prevState,
+        assessment,
+        lastAlertAt: lastAlertMs,
+        now,
+        hasPlanB: planB !== null,
+      });
   // F2.1: a Plan B is built fresh whenever someone is about to be told the connection is lost.
   if (
     kind &&
@@ -442,6 +450,23 @@ export async function startMonitoring(deps: PollDeps, journeyId: string): Promis
     endMs: t.scheduledDeparture + 3 * 60 * MIN,
   });
   return pollJourney(deps, journeyId);
+}
+
+/** A leg whose last report predates its origin departure has not started this run: no delay, no staleness, no position. */
+export function thisRunOnly(l: LegLive, originMs: number | null): LegLive {
+  if (l.lastReportedAt === null || originMs === null || l.lastReportedAt >= originMs) return l;
+  return {
+    ...l,
+    lastReportedAt: null,
+    notes: [...l.notes, 'last report predates this run: treated as not started'],
+    live: l.live && {
+      ...l.live,
+      runStatus: l.live.runStatus === 'cancelled' ? 'cancelled' : 'not-started',
+      delayMinutes: l.live.runStatus === 'cancelled' ? null : 0,
+      lastReportedAt: undefined,
+      lastReportedStation: undefined,
+    },
+  };
 }
 
 /**

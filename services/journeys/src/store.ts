@@ -102,6 +102,17 @@ export function dynamoStore(table: string, ddb = docClient()): Store {
         }),
       );
     },
+    async setChosen(id, chosen, nowIso) {
+      await ddb.send(
+        new UpdateCommand({
+          TableName: table,
+          Key: Keys.journeyMeta(id),
+          ConditionExpression: 'attribute_exists(PK)',
+          UpdateExpression: 'SET chosenAlternative = :c, updatedAt = :u',
+          ExpressionAttributeValues: { ':c': chosen, ':u': nowIso },
+        }),
+      );
+    },
     async getReplayState(id) {
       const r = await ddb.send(new GetCommand({ TableName: table, Key: Keys.journeyMeta(id) }));
       return r.Item?.replayState as ReplayState | undefined;
@@ -141,7 +152,7 @@ export function dynamoStore(table: string, ddb = docClient()): Store {
           Key: Keys.journeyMeta(id),
           ConditionExpression: 'attribute_exists(PK)',
           UpdateExpression:
-            'SET #s = :a, updatedAt = :u ADD replayEpoch :one REMOVE currentState, currentStateAt, lastAlertAt, pollEveryMin, replayProcessedMs',
+            'SET #s = :a, updatedAt = :u ADD replayEpoch :one REMOVE currentState, currentStateAt, lastAlertAt, pollEveryMin, replayProcessedMs, chosenAlternative',
           ExpressionAttributeNames: { '#s': 'status' },
           ExpressionAttributeValues: { ':a': 'active', ':u': nowIso, ':one': 1 },
         }),

@@ -17,6 +17,7 @@ import {
   type TwilioCreds,
   type WhatsAppChannel,
 } from '@fogmode/notify';
+import { lambdaChooser } from './chooser.js';
 import { handleInbound, type Link, type Store } from './commands.js';
 import { formParams, publicUrl, type InboundEvent } from './request.js';
 
@@ -101,6 +102,9 @@ const store: Store = {
   },
 };
 
+// A7: option replies are handed to the journeys function; without the env var the stub answers "not available".
+const chooser = process.env.JOURNEYS_NAME ? lambdaChooser(process.env.JOURNEYS_NAME) : undefined;
+
 const ok = { statusCode: 200, headers: { 'content-type': 'text/xml' }, body: '<Response/>' };
 
 export async function handler(event: InboundEvent) {
@@ -122,7 +126,7 @@ export async function handler(event: InboundEvent) {
     console.warn(JSON.stringify({ msg: 'inbound_non_phone_sender' }));
     return ok;
   }
-  const reply = await handleInbound(phone, params.Body ?? '', new Date(), store);
+  const reply = await handleInbound(phone, params.Body ?? '', new Date(), store, chooser);
   if (reply) {
     // The "Try out WhatsApp" flow does not accept TwiML replies, so replies go through the REST API.
     try {

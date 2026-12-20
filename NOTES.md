@@ -122,3 +122,16 @@
 - **Reason on the journey page:** "15128 appears on today's cancelled-trains list (irctc.dev, list updated 08:10 IST)" replaces the engine's generic reason of the same code.
 - **Plan B:** candidates on the list for their run date (full, or partial over interchange..destination) are dropped (`BuildDeps.cancellations`).
 - **Replay:** nothing records cancelled-trains lists yet, so replay skips the check (no live call) and relies on live-status exceptions. Recording the list in the snapshotter would let replay use it.
+
+## Demo fixes after the 12-20 replay (held state, previous-run reports, final outcome, fare-only chips)
+- **Held state:** the badge now shows `checking: <raw state> (needs 1 more reading)` (or "stays likely to miss until the gap is positive on 2 readings") whenever the reading's own state differs from the confirmed one. The gap number and bar were already coloured by the confirmed state.
+- **Previous-run reports:** a leg whose last report is older than its own origin departure (`thisRunOnly` in `poll.ts`) is treated as not started: delay 0, no position, no report time, no staleness penalty, and for leg 2 not "departed". The card says "Not started yet". 12-20 replay at 06:00: uncertainty 10 (was 50).
+- **Final outcome:** once leg 2's projected departure has passed the page shows "Made it" (gap >= 0) or "Connection missed" with the numbers, and the poller sends no further alerts (also no hourly reminder). The state is frozen by the risk engine.
+- **Fare-only chips:** a train with no seat answer shows fares only plus "Seat status not available for this train today (irctc.dev)."
+- A previous-day report with `cancelled` run status is still honoured (irctc.dev ignores dates; RailRadar's is per date).
+
+## A7 Plan B choice
+- `chooseAlternative(cmd)` (journeys service): option 1/2/3 = the Plan B option with that `rank`. Stores `chosenAlternative {option, trainNo, chosenAt, via}` on the journey META item; choosing again replaces it; Reset (replay) clears it. Only for active journeys; a replay journey ignores a Plan B stamped after its clock and stamps `chosenAt` in virtual time.
+- **Transports:** web `POST /journeys/{id}/choose` `{option}` (owner only; 400 `INVALID_OPTION`, 409 `NO_PLAN_B`, 404 not yours). WhatsApp: twilio-inbound invokes the journeys Lambda directly (`{action:'choose', command}`, `services/twilio-inbound/src/chooser.ts`, env `JOURNEYS_NAME`, `lambda:InvokeFunction`); with no `journeyId` the newest active journey that has a Plan B is used. This replaces Track B's stub chooser via one line in their handler.
+- **Journey page:** green "You chose option N: <train>" banner (source: web or WhatsApp reply, time), "Your choice" on that card, and an "I'll take option N" button on options 1-3 while the journey is active and not final.
+- Not done here (A9): telling the family contact. The poller already puts `chosen` on later alert events; the `ALTERNATIVE_CHOSEN` event is published by A9.

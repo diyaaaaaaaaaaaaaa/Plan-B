@@ -1,4 +1,5 @@
 import type {
+  ChooseAlternativeResponse,
   CreateJourneyRequest,
   CreateJourneyResponse,
   GetJourneyResponse,
@@ -55,6 +56,8 @@ export const getRoute = (id: string, trainNo: string) =>
     'GET',
     `/journeys/${encodeURIComponent(id)}/planb/${encodeURIComponent(trainNo)}/route`,
   );
+export const chooseOption = (id: string, option: 1 | 2 | 3) =>
+  call<ChooseAlternativeResponse>('POST', `/journeys/${encodeURIComponent(id)}/choose`, { option });
 export interface VoiceNote {
   at: string;
   state: RiskState;

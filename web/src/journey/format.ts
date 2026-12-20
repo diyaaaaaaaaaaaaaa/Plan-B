@@ -121,3 +121,44 @@ export function connectionSummary(
   if (change < 0) return `${times} ${t2} would leave ${-change} min before ${t1} arrives.`;
   return `${times} That leaves ${change} min to change trains; you need ${s.transferMin}.`;
 }
+
+/**
+ * When this reading's own state differs from the confirmed one (hysteresis), say what it is checking, e.g.
+ * "checking: likely to miss (needs 1 more reading)". null when they agree.
+ */
+export function checkingNote(s: RiskSnapshot): string | null {
+  if (!s.rawState || s.rawState === s.state || s.state === 'CANCELLED') return null;
+  const label = STATE_LABEL[s.rawState].toLowerCase();
+  const codes = new Set(s.reasons.map((r) => r.code));
+  if (codes.has('STATE_FROZEN')) return null;
+  if (codes.has('HELD_WHILE_BUFFER_NEGATIVE'))
+    return `checking: ${label} (stays ${STATE_LABEL[s.state].toLowerCase()} until the gap is positive on 2 readings)`;
+  if (codes.has('HELD_PENDING_CONFIRMATION')) return `checking: ${label} (needs 1 more reading)`;
+  return `checking: ${label}`;
+}
+
+export interface FinalOutcome {
+  kind: 'made' | 'missed';
+  label: string;
+  text: string;
+}
+
+/**
+ * Once leg 2 is due to have left, the journey has an outcome. "Made it" when train 1 got in with at least the
+ * minimum change time to spare (gap >= 0), otherwise "Connection missed". A cancelled train keeps its own state.
+ */
+export function finalOutcome(s: RiskSnapshot, nowMs: number, station: string): FinalOutcome | null {
+  if (s.state === 'CANCELLED' || nowMs < Date.parse(s.leg2.projected)) return null;
+  const left = `${s.leg2.trainNo} was due to leave ${station} at ${istTime(s.leg2.projected)}`;
+  return s.bufferMin >= 0
+    ? {
+        kind: 'made',
+        label: 'Made it',
+        text: `${left}. ${s.leg1.trainNo} was expected at ${istTime(s.leg1.projected)}, leaving ${Math.round(s.bufferMin)} min more than the ${s.transferMin} min you needed.`,
+      }
+    : {
+        kind: 'missed',
+        label: 'Connection missed',
+        text: `${left}. ${s.leg1.trainNo} was expected at ${istTime(s.leg1.projected)}, ${Math.round(-s.bufferMin)} min short of the ${s.transferMin} min you needed.`,
+      };
+}

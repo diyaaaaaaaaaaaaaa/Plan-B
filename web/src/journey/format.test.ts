@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { LegSnapshot, RiskSnapshot } from '@fogmode/core';
 import {
   ageLabel,
+  checkingNote,
   delayLabel,
+  finalOutcome,
   istTime,
   connectionSummary,
   legStopped,
@@ -84,5 +86,65 @@ describe('format', () => {
     expect(connectionSummary(snap, { 1: null, 2: 'cancelled' }, 'New Delhi')).toBe(
       "12420 is cancelled, so you can't make this connection.",
     );
+  });
+});
+
+describe('checking note and final outcome', () => {
+  const leg = (trainNo: string, projected: string) =>
+    ({
+      trainNo,
+      scheduled: projected,
+      projected,
+      delayMin: 0,
+      source: 'irctcdev',
+      observedAt: projected,
+    }) as LegSnapshot;
+  const snap = (o: Partial<RiskSnapshot>): RiskSnapshot =>
+    ({
+      at: '2026-12-20T07:20:00+05:30',
+      state: 'SAFE',
+      rawState: 'SAFE',
+      changed: false,
+      bufferMin: 20,
+      transferMin: 70,
+      uncertaintyMin: { leg1: 5, leg2: 5, total: 10 },
+      leg1: leg('12006', '2026-12-20T10:15:00+05:30'),
+      leg2: leg('15128', '2026-12-20T11:35:00+05:30'),
+      reasons: [],
+      ...o,
+    }) as RiskSnapshot;
+  it('shows what the held reading says, and nothing when they agree', () => {
+    expect(checkingNote(snap({}))).toBeNull();
+    expect(
+      checkingNote(
+        snap({
+          rawState: 'LIKELY_MISSED',
+          reasons: [{ code: 'HELD_PENDING_CONFIRMATION', text: '' }],
+        }),
+      ),
+    ).toBe('checking: likely to miss (needs 1 more reading)');
+    expect(
+      checkingNote(
+        snap({
+          state: 'LIKELY_MISSED',
+          rawState: 'AT_RISK',
+          reasons: [{ code: 'HELD_WHILE_BUFFER_NEGATIVE', text: '' }],
+        }),
+      ),
+    ).toMatch(/^checking: at risk \(stays likely to miss/);
+  });
+  it('no outcome before leg 2 is due to leave; made it or missed after, by the gap', () => {
+    const before = Date.parse('2026-12-20T11:20:00+05:30');
+    const after = Date.parse('2026-12-20T11:40:00+05:30');
+    expect(finalOutcome(snap({}), before, 'New Delhi')).toBeNull();
+    expect(finalOutcome(snap({ bufferMin: 5 }), after, 'New Delhi')?.label).toBe('Made it');
+    const missed = finalOutcome(
+      snap({ bufferMin: -12, state: 'LIKELY_MISSED' }),
+      after,
+      'New Delhi',
+    );
+    expect(missed?.label).toBe('Connection missed');
+    expect(missed?.text).toContain('12 min short');
+    expect(finalOutcome(snap({ state: 'CANCELLED' }), after, 'New Delhi')).toBeNull();
   });
 });
