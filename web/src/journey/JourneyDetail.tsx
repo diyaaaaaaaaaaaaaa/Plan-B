@@ -20,6 +20,7 @@ import { PlanBPanel } from './PlanBPanel';
 import { ReplayControls } from './ReplayControls';
 import { VoiceNote } from './VoiceNote';
 import { Mascot, moodFor } from '../Mascot';
+import { AlertChips, GapChart, GapGauge, RouteStrip, StatTiles } from './Overview';
 import { SourceAge } from './SourceAge';
 import { Timeline } from './Timeline';
 
@@ -124,9 +125,26 @@ export function JourneyDetail({ id }: { id: string }) {
 
   return (
     <section className="detail">
-      <p>
-        <a href="#/journeys">← All journeys</a>
+      <p className="backlink">
+        <a href="#/journeys">← Trips</a>
       </p>
+      <RouteStrip
+        from={j.leg1.from}
+        via={j.interchange}
+        to={j.leg2.to}
+        t1={j.leg1.trainNo}
+        t2={j.leg2.trainNo}
+        state={latest?.state}
+      />
+      <h2 className="dtitle">
+        {nm(j.leg1.from)} → {nm(j.leg2.to)}
+      </h2>
+      <div className="metachips">
+        <span>📅 {j.leg1.startDate}</span>
+        <span>🔁 change at {ic}</span>
+        <span>⏱ {j.minTransferMin} min needed</span>
+        {j.status !== 'active' && <span>⏹ {j.status === 'cancelled' ? 'stopped' : j.status}</span>}
+      </div>
       {replayClock && (
         <ReplayControls
           id={j.id}
@@ -137,15 +155,6 @@ export function JourneyDetail({ id }: { id: string }) {
           }}
         />
       )}
-      <h2>
-        {j.leg1.trainNo} {nm(j.leg1.from)} → {nm(j.leg1.to)}, then {j.leg2.trainNo} →{' '}
-        {nm(j.leg2.to)}
-      </h2>
-      <p className="muted">
-        Train 1 started {j.leg1.startDate} · minimum {j.minTransferMin} min to change at {ic}
-        {j.status !== 'active' && ` · journey ${j.status === 'cancelled' ? 'stopped' : j.status}`}
-      </p>
-
       {latest ? (
         <>
           <div
@@ -166,22 +175,32 @@ export function JourneyDetail({ id }: { id: string }) {
               </>
             ) : (
               <>
-                <Mascot mood={moodFor(latest.state)} size={72} speak />
-                <span className={`badge badge-${latest.state} big`}>
-                  {STATE_LABEL[latest.state]}
-                </span>
-                {checking && <span className="checking"> · {checking}</span>}
-                <p className="blurb">
-                  {connectionSummary(
-                    latest,
-                    { 1: legStopped(latest, 1), 2: legStopped(latest, 2) },
-                    ic,
-                  )}
-                </p>
-                <p className="muted">
-                  Checked {istDateTime(latest.at)} IST{replayClock ? ' (replay time)' : ''}. Times
-                  are expected, not guaranteed.
-                </p>
+                <div className="hero-top">
+                  <Mascot mood={moodFor(latest.state)} size={72} speak />
+                </div>
+                <div className="hero-main">
+                  <GapGauge gap={latest.bufferMin} need={j.minTransferMin} state={latest.state} />
+                  <div className="hero-side">
+                    <span className={`badge badge-${latest.state} big`}>
+                      {STATE_LABEL[latest.state]}
+                    </span>
+                    {checking && <span className="checking">{checking}</span>}
+                    <p className="hero-check">
+                      🕒 {istTime(latest.at)}
+                      {replayClock ? ' replay time' : ' IST'}
+                    </p>
+                  </div>
+                </div>
+                {(legStopped(latest, 1) || legStopped(latest, 2)) && (
+                  <p className="blurb">
+                    {connectionSummary(
+                      latest,
+                      { 1: legStopped(latest, 1), 2: legStopped(latest, 2) },
+                      ic,
+                    )}
+                  </p>
+                )}
+                <StatTiles s={latest} need={j.minTransferMin} stationCode={j.interchange} />
               </>
             )}
           </div>
@@ -190,22 +209,28 @@ export function JourneyDetail({ id }: { id: string }) {
             <VoiceNote journeyId={j.id} refreshKey={latest.at} />
           )}
 
-          <h3>Time at {ic}</h3>
+          {history.length > 1 && (
+            <>
+              <h3>📈 Gap over time</h3>
+              <GapChart history={history} need={j.minTransferMin} />
+            </>
+          )}
+
+          <h3>🚉 Time at {ic}</h3>
           <Timeline
             s={latest}
             held={!!checking && !final}
             stopped={{ 1: legStopped(latest, 1), 2: legStopped(latest, 2) }}
           />
-          <p className="muted small">
-            Gap worked out from: {latest.leg1.trainNo}{' '}
+          <p className="muted small srcline">
+            Data: {latest.leg1.trainNo}{' '}
             <SourceAge source={latest.leg1.source} at={latest.leg1.observedAt} now={now} />,{' '}
             {latest.leg2.trainNo}{' '}
             <SourceAge source={latest.leg2.source} at={latest.leg2.observedAt} now={now} />.
-            Uncertainty ±{Math.round(latest.uncertaintyMin.total)} min.
           </p>
 
-          <h3>Why</h3>
-          <ul className="reasons">
+          <h3>💡 Why</h3>
+          <ul className={`reasons reasons-${latest.state}`}>
             {latest.reasons
               .filter((r) => !final || !/^HELD_/.test(r.code))
               .map((r, i) => (
@@ -213,6 +238,7 @@ export function JourneyDetail({ id }: { id: string }) {
               ))}
           </ul>
 
+          <h3>🚆 Your trains</h3>
           <div className="legs">
             <LegCard
               title={`Train ${latest.leg1.trainNo} (leg 1)`}
@@ -234,6 +260,9 @@ export function JourneyDetail({ id }: { id: string }) {
         </>
       ) : (
         <div className="hero hero-NONE">
+          <div className="hero-top">
+            <Mascot size={72} />
+          </div>
           <span className="badge badge-NONE big">Waiting for first reading</span>
           <p className="blurb">
             Fog Mode starts checking about an hour before train {j.leg1.trainNo} leaves its first
@@ -290,50 +319,39 @@ export function JourneyDetail({ id }: { id: string }) {
         )
       )}
 
-      <h3>Who gets alerts</h3>
-      <p>
-        You (email and WhatsApp, per your profile)
-        {j.familyContact ? (
-          <>
-            {' '}
-            and {j.familyContact.name}: WhatsApp {optLabel(j.familyContact.optIn.whatsapp)}, email{' '}
-            {optLabel(j.familyContact.optIn.email)}.
-          </>
-        ) : (
-          '.'
-        )}
-      </p>
+      <h3>🔔 Who gets alerts</h3>
+      <AlertChips family={j.familyContact} />
 
-      <h3>History</h3>
-      {history.length === 0 ? (
-        <p className="muted">Nothing yet.</p>
-      ) : (
-        <div className="tablewrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Time (IST)</th>
-                <th>State</th>
-                <th>Gap</th>
-                <th>Source</th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.map((h) => (
-                <tr key={h.at}>
-                  <td>{istDateTime(h.at)}</td>
-                  <td>
-                    <span className={`badge badge-${h.state}`}>{STATE_LABEL[h.state]}</span>
-                  </td>
-                  <td>{Math.round(h.bufferMin)} min</td>
-                  <td>
-                    <SourceAge source={h.leg1.source} at={h.leg1.observedAt} now={now} />
-                  </td>
+      {history.length > 0 && (
+        <details className="histdetails">
+          <summary>🗂 All readings ({history.length})</summary>
+          <div className="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time (IST)</th>
+                  <th>State</th>
+                  <th>Gap</th>
+                  <th>Source</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {history.map((h) => (
+                  <tr key={h.at}>
+                    <td>{istDateTime(h.at)}</td>
+                    <td>
+                      <span className={`badge badge-${h.state}`}>{STATE_LABEL[h.state]}</span>
+                    </td>
+                    <td>{Math.round(h.bufferMin)} min</td>
+                    <td>
+                      <SourceAge source={h.leg1.source} at={h.leg1.observedAt} now={now} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       )}
 
       {error && (
@@ -363,11 +381,3 @@ export function JourneyDetail({ id }: { id: string }) {
     </section>
   );
 }
-
-const optLabel = (s: string) =>
-  ({
-    verified: 'connected',
-    pending: 'waiting for them to confirm',
-    'not-requested': 'not set up yet',
-    'opted-out': 'turned off',
-  })[s] ?? s;
