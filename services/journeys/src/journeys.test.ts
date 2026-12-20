@@ -718,7 +718,7 @@ describe('A7: choosing a Plan B option', () => {
       ),
     ).toMatchObject({ ok: false, reason: 'no_plan_b' });
     expect(
-      await chooseAlternative({ userSub: 'u1', option: 7 as 1, via: 'whatsapp' }, none.t.d),
+      await chooseAlternative({ userSub: 'u1', option: 11, via: 'whatsapp' }, none.t.d),
     ).toMatchObject({ ok: false, reason: 'invalid_option' });
   });
   it('a replay choice is stamped with the replay clock, and ignores a Plan B from its future', async () => {

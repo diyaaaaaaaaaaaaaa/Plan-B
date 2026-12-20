@@ -56,7 +56,7 @@ export const getRoute = (id: string, trainNo: string) =>
     'GET',
     `/journeys/${encodeURIComponent(id)}/planb/${encodeURIComponent(trainNo)}/route`,
   );
-export const chooseOption = (id: string, option: 1 | 2 | 3) =>
+export const chooseOption = (id: string, option: number) =>
   call<ChooseAlternativeResponse>('POST', `/journeys/${encodeURIComponent(id)}/choose`, { option });
 export interface VoiceNote {
   at: string;

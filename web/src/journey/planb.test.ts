@@ -5,8 +5,12 @@ import {
   chipsFor,
   dayShift,
   durationLabel,
+  durationShort,
   filterSort,
+  platformLine,
   scorePct,
+  seatsLine,
+  spareLine,
   seatLabel,
   seatTone,
   spareMin,
@@ -76,16 +80,25 @@ describe('class chips', () => {
     expect(seatLabel({ status: 'AVAILABLE-0042', type: 'AVAILABLE' })).toEqual({
       tone: 'available',
       text: 'AVL 42',
+      note: 'Available',
     });
     expect(seatLabel({ status: 'RAC 6/RAC 2', type: 'RAC' }).text).toBe('RAC 6');
     expect(seatLabel({ status: 'GNWL 30/WL 24', type: 'WAITLIST' })).toEqual({
       tone: 'waitlist',
       text: 'GNWL 30',
+      note: 'Waitlist',
     });
-    expect(seatLabel({ status: 'REGRET', type: 'REGRET' }).text).toBe('Not available');
+    expect(seatLabel({ status: 'REGRET', type: 'REGRET' })).toMatchObject({
+      text: 'Regret',
+      note: 'No more booking',
+    });
+    expect(seatLabel({ status: 'NOT AVAILABLE', type: 'NOT AVAILABLE' }).text).toBe(
+      'Not available',
+    );
     expect(seatLabel({ status: '??', type: 'weird' })).toEqual({
       tone: 'unknown',
-      text: 'Unknown',
+      text: '—',
+      note: 'No seat data',
     });
   });
   it('one chip per fare class, cheapest first; classes without a seat answer have no seat', () => {
@@ -138,4 +151,40 @@ describe('filters and sort', () => {
   it('spare time at the interchange', () => {
     expect(spareMin('2026-12-20T10:55:00+05:30', '2026-12-20T12:55:00+05:30')).toBe(120);
   });
+});
+
+describe('fixed card lines', () => {
+  const o = (seats: ReturnType<typeof seat>[]) => ({ seats, platform: undefined });
+  const NOW = Date.parse('2026-12-20T10:00:00+05:30');
+  it('the seats line says what the data is, or that there is none', () => {
+    const at = (t: string) => ({
+      ...seat('SL', 'AVAILABLE-0001', 'AVAILABLE'),
+      observedAt: `2026-12-20T${t}:00+05:30`,
+    });
+    expect(seatsLine(o([]), NOW, false)).toBe(
+      'Seats: no answer from irctc.dev for this train today',
+    );
+    expect(seatsLine(o([at('09:59')]), NOW, false)).toBe('Seats fetched just now');
+    expect(seatsLine(o([at('09:20')]), NOW, false)).toBe('Seats as of 09:20 IST');
+    expect(seatsLine(o([at('09:20'), at('09:31')]), NOW, true)).toBe('Seats as recorded at 09:31');
+  });
+  it('platform and time-at-interchange rows always have text', () => {
+    expect(platformLine({ platform: undefined })).toBe('Platform not announced yet');
+    expect(platformLine({ platform: { number: '12', tentative: true, ...src } })).toBe(
+      'Platform 12 (expected)',
+    );
+    expect(spareLine('New Delhi', undefined, 'x')).toBe('Time at New Delhi: not available');
+    expect(spareLine('New Delhi', '2026-12-20T10:55:00+05:30', '2026-12-20T12:55:00+05:30')).toBe(
+      '120 min at New Delhi after train 1',
+    );
+    expect(spareLine('New Delhi', '2026-12-20T13:00:00+05:30', '2026-12-20T12:55:00+05:30')).toBe(
+      'Leaves 5 min before train 1 reaches New Delhi',
+    );
+  });
+});
+
+it('compact duration', () => {
+  expect(durationShort(515)).toBe('8h 35m');
+  expect(durationShort(480)).toBe('8h');
+  expect(durationShort(45)).toBe('45m');
 });

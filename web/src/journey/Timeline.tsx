@@ -7,7 +7,17 @@ const css = (s: Span) => ({ left: `${s.from}%`, width: `${Math.max(0, s.to - s.f
 /** Two bars on ONE time axis. The coloured block between them is the gap you have left. */
 type Stopped = 'cancelled' | 'short-terminated' | null;
 
-export function Timeline({ s, stopped }: { s: RiskSnapshot; stopped: { 1: Stopped; 2: Stopped } }) {
+export function Timeline({
+  s,
+  stopped,
+  held = false,
+}: {
+  s: RiskSnapshot;
+  stopped: { 1: Stopped; 2: Stopped };
+  /** The confirmed state is being held against this reading: the gap is shown neutral so it cannot contradict the badge. */
+  held?: boolean;
+}) {
+  const tone = held ? 'HELD' : s.state;
   const t = layoutTimeline(s);
   const gap = Math.round(t.gapMinutes);
   const need = s.transferMin;
@@ -53,7 +63,7 @@ export function Timeline({ s, stopped }: { s: RiskSnapshot; stopped: { 1: Stoppe
 
       <div className="tl-row tl-gaprow" aria-hidden="true">
         <div className="tl-transfer" style={css(t.transferZone)} />
-        {t.gap && !off && <div className={`tl-gap tl-gap-${s.state}`} style={css(t.gap)} />}
+        {t.gap && !off && <div className={`tl-gap tl-gap-${tone}`} style={css(t.gap)} />}
       </div>
 
       <div className="tl-row" aria-hidden="true">
@@ -72,7 +82,7 @@ export function Timeline({ s, stopped }: { s: RiskSnapshot; stopped: { 1: Stoppe
           <strong className="gapnum gap-CANCELLED">{offText}</strong>
         ) : (
           <>
-            <strong className={`gapnum gap-${s.state}`}>
+            <strong className={`gapnum gap-${tone}`}>
               {gap >= 0 ? `Gap ${gap} min` : `Short by ${-gap} min`}
             </strong>{' '}
             (you need {need} min to change trains)

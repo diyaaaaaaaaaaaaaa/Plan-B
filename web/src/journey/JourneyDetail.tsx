@@ -64,7 +64,9 @@ function LegCard({
         <li>
           {leg.lastReportedAt
             ? `Last seen${leg.lastReportedStation ? ` at ${leg.lastReportedStation}` : ''} at ${istTime(leg.lastReportedAt)} (${ageLabel(leg.lastReportedAt, now)})`
-            : 'Not started yet'}
+            : now >= Date.parse(leg.projected)
+              ? `Due to have ${kind === 'arrives' ? 'arrived' : 'left'} at ${istTime(leg.projected)}`
+              : 'Not started yet'}
         </li>
         <li>
           Data: <SourceAge source={leg.source} at={leg.observedAt} now={now} />
@@ -187,7 +189,11 @@ export function JourneyDetail({ id }: { id: string }) {
           )}
 
           <h3>Time at {ic}</h3>
-          <Timeline s={latest} stopped={{ 1: legStopped(latest, 1), 2: legStopped(latest, 2) }} />
+          <Timeline
+            s={latest}
+            held={!!checking && !final}
+            stopped={{ 1: legStopped(latest, 1), 2: legStopped(latest, 2) }}
+          />
           <p className="muted small">
             Gap worked out from: {latest.leg1.trainNo}{' '}
             <SourceAge source={latest.leg1.source} at={latest.leg1.observedAt} now={now} />,{' '}
@@ -198,9 +204,11 @@ export function JourneyDetail({ id }: { id: string }) {
 
           <h3>Why</h3>
           <ul className="reasons">
-            {latest.reasons.map((r, i) => (
-              <li key={`${r.code}${i}`}>{tidyReason(r.text)}</li>
-            ))}
+            {latest.reasons
+              .filter((r) => !final || !/^HELD_/.test(r.code))
+              .map((r, i) => (
+                <li key={`${r.code}${i}`}>{tidyReason(r.text)}</li>
+              ))}
           </ul>
 
           <div className="legs">

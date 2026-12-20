@@ -1,4 +1,5 @@
 import type { FareInfo, PlanBOption, SeatInfo, SourceName } from '@fogmode/core';
+import { istTime } from './format';
 
 export type SeatTone = 'available' | 'rac' | 'waitlist' | 'none' | 'unknown';
 
@@ -19,6 +20,13 @@ export function cheapestFare(fares: FareInfo[]): FareInfo | undefined {
 
 /** A 0..1 score part as a whole percent for a bar. */
 export const scorePct = (x: number) => Math.round(Math.min(1, Math.max(0, x)) * 100);
+
+/** "8h 35m" for the compact times row. */
+export function durationShort(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = Math.round(min % 60);
+  return h ? `${h}h${m ? ` ${m}m` : ''}` : `${m}m`;
+}
 
 export function durationLabel(min: number): string {
   const h = Math.floor(min / 60);
@@ -49,23 +57,35 @@ export const isAcClass = (cls: string) => AC_CLASSES.has(cls.toUpperCase());
 
 export interface SeatLabel {
   tone: SeatTone;
-  /** Large text on the chip: "AVL 42", "RAC 6", "GNWL 30", "Not available". */
+  /** Big text on the chip: "AVL 42", "RAC 6", "GNWL 30", "Regret". */
   text: string;
+  /** Short plain label under it: "Available", "RAC", "Waitlist", "No more booking". */
+  note: string;
 }
 
-/** Chip text from the provider's own status ("AVAILABLE-0042", "RAC 6/RAC 2", "GNWL 30/WL 24") and type. */
+/** Chip text from the provider's own status ("AVAILABLE-0042", "RAC 6/RAC 2", "GNWL 30/WL 24", "REGRET") and type. */
 export function seatLabel(s: Pick<SeatInfo, 'status' | 'type'>): SeatLabel {
   const tone = seatTone(s.type);
   const n = /(\d+)/.exec(s.status)?.[1];
   const num = n === undefined ? '' : ` ${Number(n)}`;
-  if (tone === 'available') return { tone, text: `AVL${num}` };
-  if (tone === 'rac') return { tone, text: `RAC${num}` };
+  if (tone === 'available') return { tone, text: `AVL${num}`, note: 'Available' };
+  if (tone === 'rac') return { tone, text: `RAC${num}`, note: 'RAC' };
   if (tone === 'waitlist') {
     const head = /^([A-Za-z]+)\s*(\d+)/.exec(s.status.trim());
-    return { tone, text: head ? `${head[1]!.toUpperCase()} ${Number(head[2])}` : `WL${num}` };
+    return {
+      tone,
+      text: head ? `${head[1]!.toUpperCase()} ${Number(head[2])}` : `WL${num}`,
+      note: 'Waitlist',
+    };
   }
-  if (tone === 'none') return { tone, text: 'Not available' };
-  return { tone: 'unknown', text: 'Unknown' };
+  if (tone === 'none') {
+    // irctc.dev's REGRET means booking has closed for this class.
+    const regret = /regret/i.test(s.type) || /regret/i.test(s.status);
+    return regret
+      ? { tone, text: 'Regret', note: 'No more booking' }
+      : { tone, text: 'Not available', note: 'Not available' };
+  }
+  return { tone: 'unknown', text: '—', note: 'No seat data' };
 }
 
 export interface ClassChip {
@@ -133,3 +153,35 @@ export function filterSort(options: PlanBOption[], f: Filters): PlanBOption[] {
 /** Whole minutes between your train 1 arriving and this train leaving (negative = it leaves first). */
 export const spareMin = (legArrivalIso: string, departureIso: string) =>
   Math.round((Date.parse(departureIso) - Date.parse(legArrivalIso)) / 60_000);
+
+/**
+ * The one data line under the class chips; always present.
+ * Live: "Seats fetched just now" (within 2 min) or "Seats as of 10:31 IST". Replay: "Seats as recorded at 10:31".
+ */
+export function seatsLine(o: Pick<PlanBOption, 'seats'>, nowMs: number, replay: boolean): string {
+  if (o.seats.length === 0) return 'Seats: no answer from irctc.dev for this train today';
+  const newest = o.seats.reduce((a, b) =>
+    Date.parse(b.observedAt) > Date.parse(a.observedAt) ? b : a,
+  );
+  if (replay) return `Seats as recorded at ${istTime(newest.observedAt)}`;
+  const age = nowMs - Date.parse(newest.observedAt);
+  return age <= 2 * 60_000
+    ? 'Seats fetched just now'
+    : `Seats as of ${istTime(newest.observedAt)} IST`;
+}
+
+export const platformLine = (o: Pick<PlanBOption, 'platform'>) =>
+  o.platform ? `Platform ${o.platform.number} (expected)` : 'Platform not announced yet';
+
+/** Time at the interchange between train 1 arriving and this train leaving; a placeholder when train 1's time is unknown. */
+export function spareLine(
+  station: string,
+  legArrivalIso: string | undefined,
+  departureIso: string,
+): string {
+  if (!legArrivalIso) return `Time at ${station}: not available`;
+  const m = spareMin(legArrivalIso, departureIso);
+  return m >= 0
+    ? `${m} min at ${station} after train 1`
+    : `Leaves ${-m} min before train 1 reaches ${station}`;
+}

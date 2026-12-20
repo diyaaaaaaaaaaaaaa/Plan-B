@@ -398,7 +398,8 @@ export async function chooseAlternative(
   cmd: ChooseAlternativeCommand,
   d: Deps,
 ): Promise<ChooseAlternativeResult> {
-  if (![1, 2, 3].includes(cmd.option)) return { ok: false, reason: 'invalid_option' };
+  if (!Number.isInteger(cmd.option) || cmd.option < 1 || cmd.option > 10)
+    return { ok: false, reason: 'invalid_option' };
   let journey: Journey | undefined;
   let plan: { planB: PlanB | null; nowIso: string } | undefined;
   if (cmd.journeyId) {
@@ -443,8 +444,8 @@ export async function choose(req: Req, d: Deps): Promise<Res> {
     return err(400, 'Body must be JSON', 'INVALID_JSON');
   }
   const option = body.option;
-  if (option !== 1 && option !== 2 && option !== 3)
-    return err(400, 'option must be 1, 2 or 3', 'INVALID_OPTION');
+  if (typeof option !== 'number' || !Number.isInteger(option) || option < 1 || option > 10)
+    return err(400, 'option must be a whole number from 1 to 10', 'INVALID_OPTION');
   const r = await chooseAlternative(
     { journeyId: j.id, userSub: String(req.claims?.sub), option, via: 'web' },
     d,

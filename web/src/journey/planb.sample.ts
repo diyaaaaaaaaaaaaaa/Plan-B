@@ -57,44 +57,54 @@ function option(trainNo: string, rank: number, extra: Partial<PlanBOption>): Pla
 const a = availability12420.body;
 const c = coach12420.body.data;
 
+const fares12420 = fare12420.body.fares.map((f) => ({
+  class: f.class,
+  totalFare: f.totalFare,
+  tatkal: false,
+  ...ir(fare12420.fetchedAt),
+}));
+const seat = (cls: string, status: string, type: string) => ({
+  class: cls,
+  status,
+  type,
+  ...ir(availability12420.fetchedAt),
+});
+
+/**
+ * The three data cases the card template must handle, same template each:
+ *  1. fares + seats (12420: real fares, real 2S waitlist; the CC/2A/1A statuses are ILLUSTRATIVE, to show every colour)
+ *  2. fares only (the train gave no seat answer)
+ *  3. nothing (no fares, no seats)
+ */
 export const samplePlanB: PlanB = {
   generatedAt: between.fetchedAt,
   trigger: { state: 'LIKELY_MISSED', at: between.fetchedAt },
   options: [
-    option('12392', 1, {
-      score: score(1, 0.5, 0.5, 1),
-      why: ['Earliest arrival in Lucknow.'],
-    }),
-    option('12420', 2, {
+    option('12420', 1, {
       seats: [
-        {
-          class: a.class,
-          status: a.availability[0]!.status,
-          type: a.availability[0]!.type,
-          ...ir(availability12420.fetchedAt),
-        },
+        seat(a.class, a.availability[0]!.status, a.availability[0]!.type),
+        seat('CC', 'AVAILABLE-0042', 'AVAILABLE'),
+        seat('2A', 'RAC 6/RAC 2', 'RAC'),
+        seat('1A', 'REGRET', 'REGRET'),
       ],
-      fares: fare12420.body.fares.map((f) => ({
-        class: f.class,
-        totalFare: f.totalFare,
-        tatkal: false,
-        ...ir(fare12420.fetchedAt),
-      })),
+      fares: fares12420,
       platform: { number: c.station.platform, tentative: true, ...rr(coach12420.fetchedAt) },
       coach: { formation: c.formation, platform: c.station.platform, ...rr(coach12420.fetchedAt) },
       stops: route12420.body.data.stops.map((s) => ({ code: s.code, name: s.name })),
       score: score(0.97, 0.3, 0.8, 1),
       why: ['Arrives 10 min after the fastest option.', 'Cheapest fare ₹210 (2S).'],
+      warnings: [],
+    }),
+    option('12392', 2, {
+      fares: fares12420.slice(0, 3).map((f) => ({ ...f, totalFare: f.totalFare + 40 })),
+      score: score(1, 0.5, 0.5, 1),
+      why: ['Earliest arrival in Lucknow.'],
       warnings: [
-        `${a.class} is waitlisted (${a.availability[0]!.status}) for ${a.availability[0]!.date}.`,
+        'Seat availability unavailable (irctc.dev has no seat answer for this train and date)',
       ],
     }),
     option('12230', 3, {
       score: score(0.2, 0.5, 0.5, 1),
-      why: ['Overnight: arrives next morning.'],
-    }),
-    option('12430', 4, {
-      score: score(0.1, 0.5, 0.5, 1),
       why: ['Overnight: arrives next morning.'],
     }),
   ],

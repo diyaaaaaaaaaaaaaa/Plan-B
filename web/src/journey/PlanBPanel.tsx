@@ -5,11 +5,13 @@ import { ageLabel } from './format';
 import {
   chipsFor,
   dayShift,
-  durationLabel,
+  durationShort,
   filterSort,
+  platformLine,
   SCORE_PARTS,
+  seatsLine,
+  spareLine,
   scorePct,
-  spareMin,
   type ClassChip,
   type SortKey,
 } from './planb';
@@ -56,40 +58,34 @@ function MapToggle({ o, load }: { o: PlanBOption; load: RouteLoader }) {
   );
 }
 
-function Chip({
-  c,
-  now,
-  replay,
-  noSeats,
-}: {
-  c: ClassChip;
-  now: number;
-  replay: boolean;
-  noSeats: boolean;
-}) {
-  const seat = c.seat;
-  const tone = seat?.label.tone ?? 'unknown';
+function Chip({ c, now, replay }: { c: ClassChip; now: number; replay: boolean }) {
+  const label = c.seat?.label;
+  const tone = label?.tone ?? 'unknown';
   return (
-    <li className={`pb-cls pb-${noSeats ? 'fareonly' : tone}`}>
-      {!noSeats && (
-        <span className="pb-cls-age">
-          {seat
-            ? replay
-              ? `as recorded at ${istTime(seat.observedAt)}`
-              : `updated ${ageLabel(seat.observedAt, now)}`
-            : 'no seat data'}
-        </span>
-      )}
-      <span className="pb-cls-top">
-        <strong>{c.class}</strong>
-        {c.fare !== undefined && <span>₹{c.fare}</span>}
-        {c.tatkal && <span className="pb-tatkal">Tatkal</span>}
+    <li className="pb-cell">
+      <span className="pb-cls-age">
+        {c.seat
+          ? replay
+            ? `as recorded at ${istTime(c.seat.observedAt)}`
+            : ageLabel(c.seat.observedAt, now)
+          : '\u00a0'}
       </span>
-      {!noSeats && <span className="pb-cls-seat">{seat?.label.text ?? 'Unknown'}</span>}
+      <span className={`pb-cls pb-${tone}`}>
+        <span className="pb-cls-top">
+          <strong>
+            {c.class}
+            {c.tatkal && <span className="pb-tatkal">Tatkal</span>}
+          </strong>
+          <span>{c.fare !== undefined ? `₹${c.fare}` : '₹ —'}</span>
+        </span>
+        <span className="pb-cls-seat">{label?.text ?? '—'}</span>
+        <span className="pb-cls-note">{label?.note ?? 'No seat data'}</span>
+      </span>
     </li>
   );
 }
 
+/** Every option renders this same template, in this order; missing data shows a placeholder, never a missing row. */
 function Card({
   o,
   now,
@@ -107,75 +103,70 @@ function Card({
   legArrival?: string;
   replay: boolean;
   chosen: boolean;
-  onChoose?: (option: 1 | 2 | 3) => Promise<void>;
+  onChoose?: (option: number) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [chooseError, setChooseError] = useState('');
   const chips = chipsFor(o);
-  const noSeats = o.seats.length === 0;
   const shift = dayShift(o.departure.projected, o.arrival.projected);
-  const spare = legArrival ? spareMin(legArrival, o.departure.projected) : undefined;
-  const notes = [...o.why, ...o.warnings];
+  const notes = [seatsLine(o, now, replay), ...o.why, ...o.warnings];
   return (
-    <li className={`pb-card${o.rank === 1 ? ' pb-best' : ''}${chosen ? ' pb-chosen' : ''}`}>
+    <li className={`pb-card${chosen ? ' pb-chosen' : ''}`}>
+      {/* header: rank, number, name; Details; score */}
       <header className="pb-row1">
-        <span className="pb-rank" aria-label={`Option ${o.rank}`}>
-          {o.rank}
-        </span>
+        <h4 className="pb-title">
+          <span className="pb-rankno">{o.rank}.</span> {o.trainNo} {o.trainName}
+        </h4>
         <button
-          className="pb-title"
+          className="pb-details"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           aria-label={`${o.trainNo} ${o.trainName}, ${open ? 'hide' : 'show'} details`}
         >
-          <strong>
-            {o.trainNo} {o.trainName}
-          </strong>
-          <span className="pb-chev" aria-hidden="true">
-            {open ? '⌄' : '›'}
-          </span>
+          Details
         </button>
         <span className="pb-score-pill" title="Match score out of 100">
           {scorePct(o.score.total)}/100
         </span>
       </header>
 
+      {/* times, one line */}
       <div className="pb-row2">
-        <span className="pb-time">
-          <strong>{istTime(o.departure.projected)}</strong>
-          <small>{o.boardAt}</small>
+        <strong>{istTime(o.departure.projected)}</strong>
+        <span className="pb-stn">{o.boardAt}</span>
+        <span className="pb-line" aria-hidden="true" />
+        <span className="pb-dur">{durationShort(o.durationMin)}</span>
+        <span className="pb-line" aria-hidden="true" />
+        <span className="pb-arr">
+          <strong>{istTime(o.arrival.projected)}</strong>
+          {shift && <em className="pb-shift">{shift}</em>}
         </span>
-        <span className="pb-dur">{durationLabel(o.durationMin)}</span>
-        <span className="pb-time pb-time-end">
-          <strong>
-            {istTime(o.arrival.projected)}
-            {shift && <em className="pb-shift"> {shift}</em>}
-          </strong>
-          <small>{o.alightAt}</small>
-        </span>
+        <span className="pb-stn">{o.alightAt}</span>
       </div>
 
-      {chips.length > 0 ? (
-        <>
-          <ul className="pb-classes" aria-label="Classes, fares and seats">
-            {chips.map((c) => (
-              <Chip key={c.class} c={c} now={now} replay={replay} noSeats={noSeats} />
-            ))}
-          </ul>
-          {noSeats && (
-            <p className="muted small pb-noseats">
-              Seat status not available for this train today (irctc.dev).
-            </p>
-          )}
-        </>
-      ) : (
-        <p className="muted small">No fare or seat data for this train.</p>
-      )}
+      {/* classes: always a chip row */}
+      <ul className="pb-classes" aria-label="Classes, fares and seats">
+        {chips.length > 0 ? (
+          chips.map((c) => <Chip key={c.class} c={c} now={now} replay={replay} />)
+        ) : (
+          <li className="pb-cell">
+            <span className="pb-cls-age">&nbsp;</span>
+            <span className="pb-cls pb-unknown pb-nofare">
+              <span className="pb-cls-seat">Fares not recorded</span>
+            </span>
+          </li>
+        )}
+      </ul>
 
-      {chosen && <p className="pb-yours">✓ Your choice</p>}
-      {onChoose && o.rank <= 3 && !chosen && (
-        <>
+      {/* one grey line: platform, time at the interchange; the choose action on its right */}
+      <div className="pb-foot">
+        <p className="pb-row4">
+          {platformLine(o)} · {spareLine(name(o.boardAt), legArrival, o.departure.projected)}
+        </p>
+        {chosen ? (
+          <span className="pb-yours">✓ Your choice</span>
+        ) : onChoose ? (
           <button
             className="pb-choose"
             disabled={busy}
@@ -183,68 +174,52 @@ function Card({
               setBusy(true);
               setChooseError('');
               try {
-                await onChoose(o.rank as 1 | 2 | 3);
+                await onChoose(o.rank);
               } catch (e) {
                 setChooseError((e as Error).message);
               }
               setBusy(false);
             }}
           >
-            {busy ? 'Saving…' : `I'll take option ${o.rank}`}
+            {busy ? 'Saving…' : "I'll take this train"}
           </button>
-          {chooseError && (
-            <p role="alert" className="error small">
-              {chooseError}
-            </p>
-          )}
-        </>
+        ) : null}
+      </div>
+      {chooseError && (
+        <p role="alert" className="error small">
+          {chooseError}
+        </p>
       )}
-      <p className="pb-row4 small">
-        {o.platform ? (
-          <>
-            Platform <strong>{o.platform.number}</strong> (tentative)
-          </>
-        ) : (
-          <>Platform not announced</>
-        )}
-        {spare !== undefined && (
-          <>
-            {' · '}
-            {spare >= 0 ? `${spare} min` : `${-spare} min before`} at {name(o.boardAt)}
-            {spare >= 0 ? ' after train 1' : ''}
-          </>
-        )}
-      </p>
 
       {open && (
         <div className="pb-more">
-          {o.coach && (
-            <p className="small">
-              <strong>
-                Coach order
-                {o.coach.platform && o.coach.platform !== o.platform?.number
-                  ? ` (layout is for platform ${o.coach.platform})`
-                  : o.platform
-                    ? ` on platform ${o.platform.number}`
-                    : ''}
-              </strong>
-              <br />
-              <span className="pb-formation">{o.coach.formation.split('-').join(' · ')}</span>{' '}
-              <SourceAge source={o.coach.source} at={o.coach.observedAt} now={now} />
-            </p>
-          )}
-          {o.vacantBerths && (
-            <p className="small">
-              {o.vacantBerths.total} vacant berths after chart ({o.vacantBerths.phase}){' '}
-              <SourceAge source={o.vacantBerths.source} at={o.vacantBerths.observedAt} now={now} />
-            </p>
-          )}
+          <p className="small">
+            <strong>
+              Coach order
+              {o.coach?.platform && o.coach.platform !== o.platform?.number
+                ? ` (layout is for platform ${o.coach.platform})`
+                : o.coach && o.platform
+                  ? ` on platform ${o.platform.number}`
+                  : ''}
+            </strong>
+            <br />
+            {o.coach ? (
+              <>
+                <span className="pb-formation">{o.coach.formation.split('-').join(' · ')}</span>{' '}
+                <SourceAge source={o.coach.source} at={o.coach.observedAt} now={now} />
+              </>
+            ) : (
+              <span className="muted">Coach order not available</span>
+            )}
+          </p>
 
-          {o.stops.length > 0 && (
+          {o.stops.length > 0 ? (
             <details className="pb-stops">
               <summary>Route: {o.stops.length} stops</summary>
               <p className="small">{o.stops.map((s) => s.name).join(' → ')}</p>
             </details>
+          ) : (
+            <p className="small muted">Route not available</p>
           )}
           {loadRoute && <MapToggle o={o} load={loadRoute} />}
 
@@ -277,8 +252,18 @@ function Card({
               </li>
               {o.platform && (
                 <li>
-                  Platform is tentative.{' '}
+                  Platform is expected, not confirmed.{' '}
                   <SourceAge source={o.platform.source} at={o.platform.observedAt} now={now} />
+                </li>
+              )}
+              {o.vacantBerths && (
+                <li>
+                  {o.vacantBerths.total} vacant berths after chart ({o.vacantBerths.phase}).{' '}
+                  <SourceAge
+                    source={o.vacantBerths.source}
+                    at={o.vacantBerths.observedAt}
+                    now={now}
+                  />
                 </li>
               )}
               {notes.map((w) => (
@@ -325,7 +310,7 @@ export function PlanBPanel({
   /** Train the traveller already chose (marks its card). */
   chosenTrainNo?: string;
   /** Saves "option n"; omit to hide the choose buttons. */
-  onChoose?: (option: 1 | 2 | 3) => Promise<void>;
+  onChoose?: (option: number) => Promise<void>;
 }) {
   const [availableOnly, setAvailableOnly] = useState(false);
   const [acOnly, setAcOnly] = useState(false);

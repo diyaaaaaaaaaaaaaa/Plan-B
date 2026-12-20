@@ -77,7 +77,8 @@ export interface ReplayClock extends ReplayConfig {
 }
 
 export interface ChosenAlternative {
-  option: 1 | 2 | 3;
+  /** The Plan B option's rank (web: any option; a WhatsApp reply only 1, 2 or 3). */
+  option: number;
   trainNo: string;
   chosenAt: IsoTime;
   via: 'web' | 'whatsapp';
@@ -259,7 +260,7 @@ export interface ChooseAlternativeCommand {
   /** Omit to mean "the user's active journey that currently has a Plan B" (WhatsApp replies don't name one). */
   journeyId?: string;
   userSub: string;
-  option: 1 | 2 | 3;
+  option: number;
   via: 'web' | 'whatsapp';
 }
 
@@ -333,7 +334,7 @@ export interface SetReplayResponse {
 
 /** POST /journeys/{id}/choose */
 export interface ChooseAlternativeRequest {
-  option: 1 | 2 | 3;
+  option: number;
 }
 export interface ChooseAlternativeResponse {
   chosen: ChosenAlternative;
