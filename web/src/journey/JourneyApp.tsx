@@ -3,6 +3,7 @@ import { JourneyList } from './JourneyList';
 import { NewJourney } from './NewJourney';
 import { useHash } from './useHash';
 import './journey.css';
+import '../theme.css';
 import { Mascot } from '../Mascot';
 
 export function JourneyApp({ onLogout }: { onLogout: () => void }) {

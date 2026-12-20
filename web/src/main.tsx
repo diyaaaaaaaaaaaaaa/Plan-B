@@ -1,7 +1,10 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
+// CSS first, in cascade order: base, journey, theme last.
 import './styles.css';
+import './journey/journey.css';
+import './theme.css';
+import { App } from './App';
 
 // Dev-only preview of the Plan B panel on sample data; not part of production builds.
 const PlanBPreview =

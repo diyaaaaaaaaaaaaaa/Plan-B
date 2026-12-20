@@ -1,0 +1,454 @@
+/* Premium theme, loaded last. Booking-app look: blue gradient band, white sheets, pill chips. */
+:root {
+  --brand: #1a56db;
+  --brand-2: #3b82f6;
+  --brand-deep: #0f3a9c;
+  --ink: #0f172a;
+  --muted: #64748b;
+  --line: #e5eaf2;
+  --bg: #eef2f8;
+  --accent: #1a56db;
+  --ok: #0f8a4b;
+  --ok-bg: #e8f8ef;
+  --bad: #d92d20;
+  --bad-bg: #fff1f0;
+  --radius: 18px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 1px rgba(15, 23, 42, 0.04);
+  --shadow: 0 10px 30px -12px rgba(26, 86, 219, 0.25), 0 2px 6px rgba(15, 23, 42, 0.05);
+  font-family:
+    'Inter',
+    'SF Pro Text',
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background:
+    linear-gradient(
+        180deg,
+        var(--brand-deep) 0,
+        var(--brand) 140px,
+        var(--brand-2) 230px,
+        var(--bg) 231px
+      )
+      no-repeat,
+    var(--bg);
+  color: var(--ink);
+}
+
+/* ---------- Login / profile shell ---------- */
+.shell {
+  max-width: 30rem;
+  padding-top: 1.75rem;
+}
+.shell > header {
+  color: #fff;
+}
+.shell > header p {
+  color: rgba(255, 255, 255, 0.85);
+}
+.shell .brandrow h1 {
+  background: none;
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  letter-spacing: -0.02em;
+  font-size: 1.85rem;
+  font-weight: 800;
+}
+.shell .brandrow .mascot svg {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  padding: 4px;
+  backdrop-filter: blur(6px);
+}
+.shell > main {
+  border-radius: 24px;
+  padding: 1.5rem;
+  box-shadow: var(--shadow);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+}
+.shell > footer {
+  text-align: center;
+}
+
+/* ---------- Form controls ---------- */
+input:not([type='checkbox']):not([type='radio']),
+select,
+textarea {
+  border: 1.5px solid var(--line) !important;
+  border-radius: 12px !important;
+  background: #f8fafc !important;
+  padding: 0.75rem 0.9rem !important;
+  font: inherit;
+  font-weight: 500;
+  color: var(--ink);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    background 0.15s;
+}
+input:not([type='checkbox']):not([type='radio']):focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--brand-2) !important;
+  background: #fff !important;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15);
+}
+label {
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: #334155;
+}
+
+button,
+a.btn {
+  font-family: inherit;
+  font-weight: 700;
+  border-radius: 999px;
+  letter-spacing: 0.01em;
+}
+button:not(.link):not(.ghost):not(.pb-toggle):not(.pb-choose):not([class*='seg']),
+a.btn {
+  background: linear-gradient(135deg, var(--brand-2), var(--brand));
+  color: #fff;
+  box-shadow: 0 6px 16px -6px rgba(26, 86, 219, 0.55);
+}
+button:not(.link):not(:disabled):hover,
+a.btn:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+button.ghost {
+  border-radius: 999px;
+  background: #fff;
+}
+button.link {
+  background: none !important;
+  box-shadow: none !important;
+}
+
+/* ---------- Journey app shell ---------- */
+.jshell {
+  max-width: 52rem;
+  padding-top: 1rem;
+}
+.jhead {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(10px);
+  border-radius: 999px;
+  padding: 0.35rem 0.5rem 0.35rem 0.9rem;
+  margin-bottom: 1.25rem;
+}
+.jhead .brand {
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.jhead .brand .mascot svg {
+  background: #fff;
+  border-radius: 50%;
+}
+.jhead nav a,
+.jhead nav button.link {
+  color: #fff !important;
+  text-decoration: none !important;
+  border-radius: 999px;
+  padding: 0.45rem 0.9rem !important;
+  min-height: 2.4rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.jhead nav a:hover,
+.jhead nav button.link:hover {
+  background: rgba(255, 255, 255, 0.18) !important;
+}
+.jmain {
+  border-radius: 24px;
+  padding: 1.4rem;
+  box-shadow: var(--shadow);
+}
+.jmain h2 {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.jmain h3 {
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-top: 1.75rem;
+}
+.jfoot {
+  text-align: center;
+  color: var(--muted);
+}
+
+/* ---------- Journey list cards ---------- */
+.cards {
+  display: grid;
+  gap: 0.85rem;
+}
+a.card,
+.card {
+  display: block;
+  background: #fff;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--radius) !important;
+  padding: 1rem 1.1rem !important;
+  box-shadow: var(--shadow-sm);
+  text-decoration: none;
+  color: inherit;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s,
+    border-color 0.15s;
+}
+a.card:hover {
+  transform: translateY(-2px);
+  border-color: #c7d7fe !important;
+  box-shadow: var(--shadow);
+}
+.tag-replay {
+  background: linear-gradient(135deg, #7c3aed, #a855f7);
+  color: #fff;
+  border-radius: 999px;
+  padding: 0.1rem 0.55rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+/* ---------- State badges ---------- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 999px !important;
+  padding: 0.25rem 0.7rem !important;
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+.badge::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 20%, transparent);
+}
+.badge.big {
+  font-size: 0.95rem;
+  padding: 0.4rem 0.95rem !important;
+}
+
+/* ---------- Hero status ---------- */
+.hero {
+  border-radius: 22px !important;
+  padding: 1.25rem !important;
+  border: 1px solid transparent;
+  position: relative;
+  overflow: hidden;
+}
+.hero::after {
+  content: '';
+  position: absolute;
+  right: -40px;
+  top: -40px;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+}
+.hero-SAFE {
+  background: linear-gradient(135deg, #e8f8ef, #d1f2e0) !important;
+  border-color: #b7e8cc;
+}
+.hero-AT_RISK {
+  background: linear-gradient(135deg, #fff7e0, #ffe8b0) !important;
+  border-color: #ffd98a;
+}
+.hero-LIKELY_MISSED {
+  background: linear-gradient(135deg, #fff1f0, #ffd9d6) !important;
+  border-color: #ffc0ba;
+}
+.hero-CANCELLED {
+  background: linear-gradient(135deg, #f4edfc, #e6d8f8) !important;
+  border-color: #d6c0f2;
+}
+.hero .blurb {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+/* ---------- Leg cards, timeline, voice, tables ---------- */
+.legcard,
+.voice,
+.replay,
+.planb,
+.chosen-banner {
+  border-radius: var(--radius) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: var(--shadow-sm);
+  background: #fff;
+}
+.legcard h3 {
+  color: var(--brand) !important;
+}
+.leg-main strong {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.tl {
+  background: #f8fafc;
+  border-radius: var(--radius);
+  padding: 1rem;
+  border: 1px solid var(--line);
+}
+.reasons li {
+  border-radius: 12px;
+}
+.tablewrap {
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  overflow: auto;
+}
+.tablewrap table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.tablewrap th {
+  background: #f1f5fb;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-align: left;
+}
+.tablewrap th,
+.tablewrap td {
+  padding: 0.65rem 0.8rem;
+  border-bottom: 1px solid var(--line);
+}
+.tablewrap tr:last-child td {
+  border-bottom: 0;
+}
+
+/* ---------- Plan B booking cards (IRCTC-app style) ---------- */
+.pb-card {
+  border-radius: var(--radius) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: var(--shadow-sm);
+  transition:
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+.pb-card:hover {
+  box-shadow: var(--shadow);
+}
+.pb-card.pb-chosen {
+  border-color: var(--ok) !important;
+  box-shadow: 0 0 0 3px rgba(15, 138, 75, 0.15);
+}
+.pb-title {
+  font-weight: 800;
+}
+.pb-time strong {
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.pb-dur {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+  background: #fff;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.pb-cls {
+  border-radius: 14px !important;
+  min-width: 8.5rem;
+}
+.pb-cls.pb-available {
+  background: var(--ok-bg) !important;
+  border-color: #b7e8cc !important;
+}
+.pb-cls.pb-none {
+  background: var(--bad-bg) !important;
+  border-color: #ffd0cb !important;
+}
+.pb-tatkal {
+  background: var(--ok) !important;
+  color: #fff !important;
+  border-radius: 6px;
+  padding: 0 0.35rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+.pb-filters {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.35rem 0.5rem;
+  box-shadow: var(--shadow);
+}
+.pb-toggle {
+  border-radius: 999px !important;
+}
+.pb-toggle.on {
+  background: var(--brand) !important;
+  color: #fff !important;
+}
+.pb-choose {
+  border-radius: 999px !important;
+  font-weight: 800;
+}
+.pb-best .pb-rank,
+.pb-rank {
+  border-radius: 999px;
+}
+
+/* ---------- Segmented controls ---------- */
+.seg {
+  background: #eef2f8;
+  border-radius: 999px;
+  padding: 0.25rem;
+  display: inline-flex;
+}
+.seg button {
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: var(--muted) !important;
+  box-shadow: none !important;
+}
+.seg button.on {
+  background: #fff !important;
+  color: var(--brand) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+/* Entrance */
+.jmain > *,
+.shell > main > * {
+  animation: fm-rise 0.35s ease both;
+}
+@keyframes fm-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jmain > *,
+  .shell > main > * {
+    animation: none;
+  }
+}
