@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { IrctcDevProvider, RailRadarProvider } from '@fogmode/providers';
 import type {
   Journey,
+  PlanB,
   ReplayState,
   RiskSnapshot,
   Schedule,
@@ -44,6 +45,7 @@ function memStore() {
   const replayStates = new Map<string, ReplayState>();
   const resets: string[] = [];
   const detail = new Map<string, { history: RiskSnapshot[] }>();
+  const plans = new Map<string, PlanB>();
   const store: Store = {
     putJourney: async (j, rs) => {
       m.set(j.id, j);
@@ -61,11 +63,11 @@ function memStore() {
     setStatus: async (id, status) => void (m.get(id)!.status = status),
     detail: async (id) => ({
       history: detail.get(id)?.history ?? [],
-      planB: null,
+      planB: plans.get(id) ?? null,
       notifications: [],
     }),
   };
-  return { m, store, detail, replayStates, resets };
+  return { m, store, detail, plans, replayStates, resets };
 }
 
 const NOW = Date.parse('2026-12-19T10:00:00+05:30');
@@ -404,6 +406,115 @@ describe('list / get / delete', () => {
     expect(r.history).toHaveLength(2);
     expect(r.planB).toBeNull();
     expect(r.notifications).toEqual([]);
+  });
+
+  it('a replay journey never shows state or a Plan B from after the replay clock', async () => {
+    const t = deps();
+    const a = body(
+      await route(
+        create({ ...GOOD, mode: 'replay', replay: { recordedDate: '2026-12-19', speed: 10 } }),
+        t.d,
+      ),
+    ).journey as Journey;
+    // Clock is not started: virtual now = the first recording, 06:00 IST. Items stamped later are leftovers.
+    const at = (hhmm: string) => `2026-12-19T${hhmm}:00.000+05:30`;
+    t.detail.set(a.id, {
+      history: [
+        { state: 'LIKELY_MISSED', at: at('09:05') },
+        { state: 'AT_RISK', at: at('06:00') },
+      ] as unknown as RiskSnapshot[],
+    });
+    t.plans.set(a.id, { generatedAt: at('09:05'), options: [] } as unknown as PlanB);
+    const r = body(await route(req('GET /journeys/{id}', 'u1', a.id), t.d));
+    expect(r.replayClock.virtualNow).toBe(at('06:00'));
+    expect(r.history.map((h: { at: string }) => h.at)).toEqual([at('06:00')]);
+    expect(r.latest.state).toBe('AT_RISK');
+    expect(r.planB).toBeNull();
+  });
+
+  describe('route for a Plan B option', () => {
+    const feature = {
+      type: 'Feature',
+      properties: {
+        trainNumber: '12420',
+        stops: [
+          { sequence: 1, code: 'NDLS', name: 'New Delhi', lat: 28.64, lng: 77.22 },
+          { sequence: 2, code: 'CNB', name: 'Kanpur', lat: 26.45, lng: 80.35 },
+          { sequence: 3, code: 'LKO', name: 'Lucknow', lat: 26.83, lng: 80.92 },
+          { sequence: 4, code: 'GKP', name: 'Gorakhpur', lat: 26.76, lng: 83.37 },
+        ],
+      },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [77.2, 28.6],
+          [80.9, 26.8],
+        ],
+      },
+    };
+    const withRoute = async (geo: () => Promise<unknown>) => {
+      const t = deps({
+        provider: {
+          ...providerOf(schedules),
+          getRouteGeometry: geo,
+        } as unknown as TrainDataProvider,
+      });
+      const a = body(await route(create(GOOD), t.d)).journey as Journey;
+      t.plans.set(a.id, {
+        generatedAt: 'x',
+        trigger: { state: 'CANCELLED', at: 'x' },
+        options: [
+          {
+            trainNo: '12420',
+            stops: [
+              { code: 'NDLS', name: 'New Delhi' },
+              { code: 'CNB', name: 'Kanpur' },
+              { code: 'LKO', name: 'Lucknow Charbagh' },
+            ],
+          },
+        ],
+      } as unknown as PlanB);
+      return { t, a };
+    };
+    const get = (t: { d: Deps }, a: Journey, no: string, sub = 'u1') =>
+      route(
+        {
+          routeKey: 'GET /journeys/{id}/planb/{trainNo}/route',
+          pathId: a.id,
+          trainNo: no,
+          claims: claims(sub),
+          body: undefined,
+        },
+        t.d,
+      );
+
+    it('returns the line and only the stops the traveller rides, without the full stop list in properties', async () => {
+      const { t, a } = await withRoute(async () => feature);
+      const r = await get(t, a, '12420');
+      expect(r.statusCode).toBe(200);
+      const b = body(r);
+      expect(b.stops.map((s: { code: string }) => s.code)).toEqual(['NDLS', 'CNB', 'LKO']);
+      expect(b.stops[2]).toMatchObject({ name: 'Lucknow Charbagh', lat: 26.83, lng: 80.92 });
+      expect(b.geometry.geometry.type).toBe('LineString');
+      expect(b.geometry.properties.stops).toBeUndefined();
+    });
+    it("only serves trains in this journey's Plan B, and only to its owner", async () => {
+      const { t, a } = await withRoute(async () => feature);
+      expect((await get(t, a, '99999')).statusCode).toBe(404);
+      expect((await get(t, a, '12420', 'u2')).statusCode).toBe(404);
+    });
+    it('no route data: 200 with an empty route; provider failure: 502', async () => {
+      const none = await withRoute(async () => null);
+      expect(body(await get(none.t, none.a, '12420'))).toEqual({
+        trainNo: '12420',
+        geometry: null,
+        stops: [],
+      });
+      const bad = await withRoute(async () => {
+        throw new Error('quota');
+      });
+      expect((await get(bad.t, bad.a, '12420')).statusCode).toBe(502);
+    });
   });
 
   it("another user's journey (or an unknown id) is 404, never 403", async () => {

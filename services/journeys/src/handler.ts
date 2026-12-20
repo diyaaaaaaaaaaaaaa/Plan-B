@@ -28,7 +28,7 @@ const monitor = {
 interface HttpEvent {
   routeKey: string;
   body?: string;
-  pathParameters?: { id?: string };
+  pathParameters?: { id?: string; trainNo?: string };
   requestContext?: { authorizer?: { jwt?: { claims?: Record<string, unknown> } } };
 }
 
@@ -37,6 +37,7 @@ export async function handler(event: HttpEvent) {
     {
       routeKey: event.routeKey,
       pathId: event.pathParameters?.id,
+      trainNo: event.pathParameters?.trainNo,
       claims: event.requestContext?.authorizer?.jwt?.claims,
       body: event.body,
     },

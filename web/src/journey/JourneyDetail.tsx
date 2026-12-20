@@ -135,7 +135,7 @@ export function JourneyDetail({ id }: { id: string }) {
         {nm(j.leg2.to)}
       </h2>
       <p className="muted">
-        Train 1 started {j.leg1.startDate}
+        Train 1 started {j.leg1.startDate} · minimum {j.minTransferMin} min to change at {ic}
         {j.status !== 'active' && ` · journey ${j.status === 'cancelled' ? 'stopped' : j.status}`}
       </p>
 

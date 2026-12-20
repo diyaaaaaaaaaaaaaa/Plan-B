@@ -85,6 +85,8 @@ interface Opts {
   gateAllows?: number;
   failFares?: boolean;
   noCoach?: boolean;
+  boardEmpty?: boolean;
+  coachPlatform?: string;
   /** 'train:class' pairs whose availability call fails with SEAT_AVAILABILITY_ERROR */
   seatErrors?: string[];
 }
@@ -105,6 +107,7 @@ function fake(o: Opts = {}) {
     getSchedule: async (n: string) => schedule(n),
     getStationBoard: async () => {
       calls.push('board');
+      if (o.boardEmpty) return [];
       return [
         {
           ...src,
@@ -183,7 +186,7 @@ function fake(o: Opts = {}) {
         source: 'railradar' as const,
         trainNo: n,
         stationCode: 'NDLS',
-        platform: '9',
+        platform: o.coachPlatform ?? '9',
         formation: 'L S1 S2 B1',
         coaches: [],
       };
@@ -272,6 +275,22 @@ describe('buildPlanB (F2.1-F2.3)', () => {
     }
   });
 
+  it("uses the coach layout's platform when the station board has none, so the two never disagree", async () => {
+    const { p } = await run({ boardEmpty: true, coachPlatform: '12' });
+    const b = p.options.find((o) => o.trainNo === 'B')!;
+    expect(b.platform).toMatchObject({ number: '12', tentative: true, source: 'railradar' });
+    expect(b.coach?.platform).toBe('12');
+  });
+
+  it('prefers the board platform and warns when the coach layout is for another one', async () => {
+    const { p } = await run({ coachPlatform: '12' });
+    const b = p.options.find((o) => o.trainNo === 'B')!;
+    expect(b.platform?.number).toBe('9');
+    expect(b.warnings.join(' ')).toMatch(
+      /Platform 9 on the station board, but the coach layout is for platform 12/,
+    );
+  });
+
   it('retries once with the next-cheapest class on SEAT_AVAILABILITY_ERROR and shows the class used', async () => {
     const { p, calls } = await run({ seatErrors: ['B:SL'] });
     expect(calls.filter((c) => c.startsWith('avail:B'))).toEqual(['avail:B:SL', 'avail:B:CC']);
@@ -340,6 +359,43 @@ describe('buildPlanB (F2.1-F2.3)', () => {
     };
     const p = await buildPlanB(f.deps, { journey, snapshot: snapshot(), nowMs: NOW });
     expect(p.options).toEqual([]);
+  });
+
+  describe('next-day search failure', () => {
+    const late = snapshot({
+      leg1: { projected: '2026-12-19T17:30:00+05:30' } as RiskSnapshot['leg1'],
+    }); // window crosses midnight
+    const run2 = async (n: number) => {
+      const f = fake({
+        trains: Array.from({ length: n }, (_, i) => summary(`T${i}`, `${18 + i}:30`, 300)),
+      });
+      const data = f.deps.data as unknown as {
+        searchBetween: (a: string, b: string, d: string) => Promise<TrainSummary[]>;
+      };
+      const real = data.searchBetween;
+      data.searchBetween = async (a, b, d) => {
+        if (d === '2026-12-20') throw new Error('NOT_RECORDED');
+        return real(a, b, d);
+      };
+      return buildPlanB(f.deps, { journey, snapshot: late, nowMs: NOW });
+    };
+    it('is mentioned when it could have supplied more candidates', async () => {
+      const p = await run2(2);
+      expect(p.options.length).toBe(2);
+      expect(p.options[0]!.warnings.join(' ')).toMatch(/Train search for 2026-12-20 unavailable/);
+    });
+    it('is hidden when today already filled the list', async () => {
+      const p = await run2(5);
+      expect(p.options.length).toBe(5);
+      expect(p.options[0]!.warnings.join(' ')).not.toMatch(/Train search/);
+    });
+  });
+
+  it('explains a seat failure in plain words', async () => {
+    const { p } = await run({ seatErrors: ['B:SL', 'B:CC'] });
+    const w = p.options.find((o) => o.trainNo === 'B')!.warnings.join(' ');
+    expect(w).toContain('irctc.dev has no seat answer for this train and date');
+    expect(w).not.toMatch(/failed on every provider/);
   });
 
   it('returns no options when nothing qualifies', async () => {

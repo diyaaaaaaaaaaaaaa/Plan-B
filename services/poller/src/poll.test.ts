@@ -252,6 +252,27 @@ describe('pollJourney: normal path', () => {
   });
 });
 
+describe('pollJourney: trend uses this run only', () => {
+  it("ignores readings reported before the run's origin departure (the previous day's run)", async () => {
+    // Old-run reports at 05:00 and 05:30 (before 12006 leaves at 06:15) would make a steep slope with today's 40.
+    const t = setup({
+      now: '09:05',
+      prior: [
+        { at: T('05:00'), delayMinutes: 0 },
+        { at: T('05:30'), delayMinutes: 20 },
+      ],
+      irctc: {
+        '12006': live('12006', { delayMinutes: 40, lastReportedAt: iso('09:04') }),
+        '15128': live('15128', { runStatus: 'not-started', delayMinutes: null }),
+      },
+    });
+    await pollJourney(t.deps, 'j1');
+    const s = t.saved[0]!.snapshot;
+    expect(s.reasons.map((r) => r.code)).not.toContain('LEG1_TREND_WORSENING');
+    expect(Date.parse(s.leg1.projected)).toBe(T('10:55')); // scheduled 10:15 + 40, no trend
+  });
+});
+
 describe('pollJourney: Plan B on alert (F2.1)', () => {
   const FRESH = {
     generatedAt: 'fresh',

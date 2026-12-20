@@ -69,6 +69,7 @@ const RECS = [
   rr12006('08:00', 'running', 5, '07:58'),
   rr12006('09:00', 'running', 45, '08:58'),
   rr12006('09:30', 'running', 70, '09:28'),
+  rr12006('09:40', 'running', 75, '09:38'), // a second bad reading confirms LIKELY_MISSED (needs 2 in a row)
 ];
 const recordings: RecordingStore = {
   list: async (t, d) =>
@@ -103,7 +104,7 @@ function setup(j: Journey = JOURNEY, state?: ReplayState) {
   const st = {
     journey: j,
     meta: {} as PollMeta,
-    replay: state ?? initialReplayState(60, T('06:00'), T('09:30')),
+    replay: state ?? initialReplayState(60, T('06:00'), T('09:40')),
     processed: null as number | null,
   };
   let hyst: HysteresisState | undefined;
@@ -176,9 +177,9 @@ describe('replayTick', () => {
   it('walks the recorded morning on the 10-minute grid and alerts as the state worsens, labelled REPLAY', async () => {
     const t = setup();
     t.st.replay = applyReplay(t.st.replay, REAL0, { action: 'start' });
-    t.realAt(REAL0 + 6 * 60_000); // 60x: 6 real minutes = 6 virtual hours -> past the end (09:30)
+    t.realAt(REAL0 + 6 * 60_000); // 60x: 6 real minutes = 6 virtual hours -> past the end (09:40)
     const out = await t.tick();
-    expect(out).toMatchObject({ kind: 'replayed', steps: 22 }); // 06:00..09:30 every 10 min, inclusive
+    expect(out).toMatchObject({ kind: 'replayed', steps: 23 }); // 06:00..09:40 every 10 min, inclusive
     expect(t.snaps.map((s) => s.at)[0]).toBe('2026-12-19T06:00:00.000+05:30'); // virtual time, not wall clock
     const states = [...new Set(t.snaps.map((s) => s.state))];
     expect(states[0]).toBe('SAFE');
@@ -192,7 +193,7 @@ describe('replayTick', () => {
     }
     expect(t.published.at(-1)!.state).toBe('LIKELY_MISSED');
     expect(t.published.at(-1)!.recipients.map((r) => r.role)).toEqual(['traveller', 'family']);
-    expect(t.st.processed).toBe(T('09:30'));
+    expect(t.st.processed).toBe(T('09:40'));
     expect(t.removed).toEqual(['r1']); // finished: runner schedule deleted
   });
 

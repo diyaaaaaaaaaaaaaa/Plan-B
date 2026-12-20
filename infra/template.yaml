@@ -247,6 +247,9 @@ Resources:
         SetReplay:
           Type: HttpApi
           Properties: { ApiId: !Ref Api, Path: '/journeys/{id}/replay', Method: POST }
+        GetRoute:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: '/journeys/{id}/planb/{trainNo}/route', Method: GET }
 
   JourneysLogGroup:
     Type: AWS::Logs::LogGroup

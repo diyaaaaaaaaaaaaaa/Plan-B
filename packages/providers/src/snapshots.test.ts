@@ -97,7 +97,18 @@ describe('SnapshotFetcher / withSnapshots', () => {
     const { p, snaps } = make('09:40'); // 09:30 has only the board; fares come from 09:00
     const fares = await p.getFare('12420', 'NDLS', 'LKO', []);
     expect(fares.length).toBeGreaterThan(0);
-    expect(snaps.notes()[0]).toContain('fares as recorded at 09:00');
+    expect(snaps.notes()[0]).toContain('fares (fixed for the day) as recorded at 09:00');
+  });
+
+  it('serves fares from whichever snapshot of the day has them, even one after the virtual time', async () => {
+    const { p, snaps } = make('08:00'); // before the only fare snapshot (09:00)
+    const fares = await p.getFare('12420', 'NDLS', 'LKO', []);
+    expect(fares.length).toBeGreaterThan(0);
+    expect(snaps.notes()[0]).toContain('fares (fixed for the day) as recorded at 09:00');
+    // ...but seats never come from the future
+    await expect(p.getAvailability('12420', 'NDLS', 'LKO', '2026-12-20', ['CC'])).rejects.toThrow(
+      /NOT_RECORDED/,
+    );
   });
 
   it('maps recorded seats through the real mapper and replays recorded errors', async () => {

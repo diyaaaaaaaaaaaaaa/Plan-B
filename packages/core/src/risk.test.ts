@@ -216,6 +216,16 @@ describe('required: flapping readings do not alert', () => {
     expect(a.state).toBe('LIKELY_MISSED');
     expect(a.changed).toBe(true);
   });
+  it('a jump to LIKELY_MISSED caused by the trend term alone needs two readings', () => {
+    const rising = input({ l1: { readings: [read(0, 60), read(12, 30), read(25, 0)] } });
+    const first = assessRisk(rising, { state: 'SAFE' });
+    expect(first.rawState).toBe('LIKELY_MISSED');
+    expect(first.state).toBe('SAFE'); // measured delay alone (25 min) is only AT_RISK
+    expect(first.reasons.map((r) => r.code)).toContain('HELD_PENDING_CONFIRMATION');
+    expect(first.reasons.map((r) => r.code)).not.toContain('ESCALATED_IMMEDIATELY');
+    const second = assessRisk(rising, first.hysteresis);
+    expect(second.state).toBe('LIKELY_MISSED');
+  });
   it('de-escalation needs two consecutive readings of the same new state', () => {
     const lm: HysteresisState = { state: 'LIKELY_MISSED' };
     let a = assessRisk(delayed(0), lm); // raw SAFE
@@ -253,16 +263,29 @@ describe('required: recovering trend', () => {
 });
 
 describe('trend term', () => {
-  it('worsening trend adds slope x hours remaining, capped at +60', () => {
+  it('worsening trend adds slope x hours remaining, capped at +30 and at the current delay', () => {
     const grow = input({ l1: { readings: [read(20, 60), read(40, 30), read(60, 0)] } });
     const a = assessRisk(grow);
     expect(a.inputs.leg1.slopeMinPerHour).toBeCloseTo(40);
     expect(a.inputs.leg1.hoursRemaining).toBeCloseTo(2.25);
-    expect(a.inputs.leg1.trendTermMin).toBe(60);
+    expect(a.inputs.leg1.trendTermMin).toBe(30);
     const mild = assessRisk(input({ l1: { readings: [read(10, 60), read(20, 30), read(30, 0)] } }));
-    expect(mild.inputs.leg1.trendTermMin).toBeCloseTo(35);
+    expect(mild.inputs.leg1.trendTermMin).toBe(30); // slope 40/h x 1.75 h = 70, capped
+    const small = assessRisk(input({ l1: { readings: [read(0, 60), read(5, 30), read(10, 0)] } }));
+    expect(small.inputs.leg1.trendTermMin).toBe(10); // capped at the 10 min the train is already late
+    const early = assessRisk(
+      input({ l1: { readings: [read(-10, 60), read(-15, 30), read(-20, 0)] } }),
+    );
+    expect(early.inputs.leg1.trendTermMin).toBeGreaterThanOrEqual(-15); // recovery floor unchanged
   });
-  it('uses only the last 3 readings and is 0 with fewer than 2', () => {
+  it('needs 3 readings spanning at least 30 minutes, otherwise no trend (replay 2026-12-20: +15 became +60)', () => {
+    expect(delaySlopePerHour([read(0, 20), read(15, 0)]).slope).toBe(0); // two points
+    expect(delaySlopePerHour([read(0, 20), read(5, 10), read(15, 0)]).slope).toBe(0); // 20 min span
+    expect(delaySlopePerHour([read(0, 30), read(5, 15), read(15, 0)]).slope).toBeCloseTo(30); // exactly 30 min
+    const a = assessRisk(input({ l1: { readings: [read(0, 20), read(15, 0)] } }));
+    expect(a.inputs.leg1.trendTermMin).toBe(0);
+  });
+  it('uses only the last 3 readings and is 0 with fewer than 3', () => {
     expect(
       delaySlopePerHour([read(0, 120), read(100, 90), read(10, 60), read(20, 30), read(30, 0)])
         .slope,

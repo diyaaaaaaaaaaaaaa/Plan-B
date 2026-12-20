@@ -18,6 +18,7 @@ import {
   type NotifyRecord,
   type PlanB,
   type RiskSnapshot,
+  type RouteResponse,
   type Schedule,
   type TrainDataProvider,
 } from '@fogmode/core';
@@ -61,6 +62,7 @@ export interface Deps {
 export interface Req {
   routeKey: string;
   pathId?: string;
+  trainNo?: string;
   claims: Record<string, unknown> | undefined;
   body: string | undefined;
 }
@@ -257,10 +259,20 @@ async function owned(req: Req, d: Deps): Promise<Journey | Res> {
 export async function getJourney(req: Req, d: Deps): Promise<Res> {
   const j = await owned(req, d);
   if ('statusCode' in j) return j;
-  const { history, planB, notifications } = await d.store.detail(j.id);
+  const detail = await d.store.detail(j.id);
+  const { notifications } = detail;
+  let { history, planB } = detail;
   const rs = j.mode === 'replay' && j.replay ? await d.store.getReplayState(j.id) : undefined;
+  const replayClock = rs && j.replay ? clockOf(rs, d.now(), j.replay.recordedDate) : undefined;
+  if (replayClock) {
+    // Nothing from the replay's future: items are stamped in virtual time, and a stale one (e.g. written by a tick that
+    // was still running when the replay was reset) must not show state or a Plan B from after the clock.
+    const vNow = Date.parse(replayClock.virtualNow);
+    history = history.filter((h) => Date.parse(h.at) <= vNow);
+    if (planB && Date.parse(planB.generatedAt) > vNow) planB = null;
+  }
   return json(200, {
-    ...(rs && j.replay && { replayClock: clockOf(rs, d.now(), j.replay.recordedDate) }),
+    ...(replayClock && { replayClock }),
     journey: j,
     latest: history[0] ?? null,
     history,
@@ -322,6 +334,40 @@ export async function setReplay(req: Req, d: Deps): Promise<Res> {
   } satisfies SetReplayResponse);
 }
 
+/**
+ * GET /journeys/{id}/planb/{trainNo}/route: the line and stops to draw for one Plan B option. Only trains in this
+ * journey's latest Plan B are served (the route data costs a RailRadar call the first time, then it is cached).
+ */
+export async function getRoute(req: Req, d: Deps): Promise<Res> {
+  const j = await owned(req, d);
+  if ('statusCode' in j) return j;
+  const trainNo = req.trainNo ?? '';
+  const { planB } = await d.store.detail(j.id);
+  const option = planB?.options.find((o) => o.trainNo === trainNo);
+  if (!option) return err(404, `${trainNo} is not in this journey's Plan B`, 'NOT_IN_PLAN_B');
+  let feature;
+  try {
+    feature = await d.provider.getRouteGeometry(trainNo);
+  } catch {
+    return err(502, 'The route could not be loaded. Please try again.', 'ROUTE_UNAVAILABLE');
+  }
+  if (!feature) return json(200, { trainNo, geometry: null, stops: [] } satisfies RouteResponse);
+  // Only the part the traveller rides: the Plan B option's boarding-to-destination stops, in order.
+  const all = (feature.properties?.stops ?? []) as RouteResponse['stops'];
+  const byCode = new Map(all.map((s) => [s.code, s]));
+  const stops = option.stops.flatMap((s) => {
+    const p = byCode.get(s.code);
+    return p ? [{ code: s.code, name: s.name || p.name, lat: p.lat, lng: p.lng }] : [];
+  });
+  const { stops: _all, ...properties } = feature.properties ?? {};
+  void _all;
+  return json(200, {
+    trainNo,
+    geometry: { ...feature, properties },
+    stops,
+  } satisfies RouteResponse);
+}
+
 export async function route(req: Req, d: Deps): Promise<Res> {
   switch (req.routeKey) {
     case 'POST /journeys':
@@ -334,6 +380,8 @@ export async function route(req: Req, d: Deps): Promise<Res> {
       return deleteJourney(req, d);
     case 'POST /journeys/{id}/replay':
       return setReplay(req, d);
+    case 'GET /journeys/{id}/planb/{trainNo}/route':
+      return getRoute(req, d);
     default:
       return err(404, 'Not found');
   }

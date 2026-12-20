@@ -82,7 +82,7 @@ const LOOKBACK = 6; // snapshots to scan back for a file that wasn't taken every
 const LABEL: Record<SnapshotRecord['kind'], string> = {
   board: 'platforms',
   search: 'train list',
-  fare: 'fares',
+  fare: 'fares (fixed for the day)',
   availability: 'seats',
   chart: 'vacant berths',
 };
@@ -108,12 +108,13 @@ export class SnapshotFetcher {
   }
 
   /** Files that can answer this request, best first. */
-  private files(url: URL): { files: string[]; legacyClass?: string } | null {
+  private files(url: URL): { files: string[]; legacyClass?: string; anyTime?: boolean } | null {
     const p = url.pathname;
     let m: RegExpExecArray | null;
     if (/^\/api\/v1\/live\/station\//.test(p)) return { files: ['board.json'] };
     if (p === '/api/v1/trains/search') return { files: ['search.json'] };
-    if ((m = /^\/api\/v1\/trains\/(\w+)\/fare$/.exec(p))) return { files: [`fare_${m[1]}.json`] };
+    if ((m = /^\/api\/v1\/trains\/(\w+)\/fare$/.exec(p)))
+      return { files: [`fare_${m[1]}.json`], anyTime: true };
     if ((m = /^\/api\/v1\/trains\/(\w+)\/chart-vacant$/.exec(p)))
       return { files: [`chart_${m[1]}.json`] };
     if ((m = /^\/api\/v1\/trains\/(\w+)\/availability$/.exec(p))) {
@@ -135,10 +136,13 @@ export class SnapshotFetcher {
     const notRecorded = (why: string) =>
       new Response(JSON.stringify({ code: 'NOT_RECORDED', message: why }), { status: 404 });
     if (!want) return notRecorded('not a recorded endpoint');
-    const stamps = (await this.stamps())
-      .filter((s) => s <= nowMs)
-      .reverse()
-      .slice(0, LOOKBACK);
+    const all = await this.stamps();
+    const before = all.filter((s) => s <= nowMs).reverse();
+    // Fares do not change within the day and are only recorded on the first run: any snapshot of the day will do,
+    // the newest at or before the virtual time first, then the nearest after it.
+    const stamps = want.anyTime
+      ? [...before, ...all.filter((s) => s > nowMs)]
+      : before.slice(0, LOOKBACK);
     for (const stamp of stamps) {
       for (const [i, file] of want.files.entries()) {
         const rec = await this.store.get(this.date, stamp, file);

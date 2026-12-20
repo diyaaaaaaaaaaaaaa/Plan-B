@@ -18,7 +18,7 @@ import {
   type TrainDataProvider,
   type VacantBerths,
 } from '@fogmode/core';
-import { selectCandidates, searchDates, type Candidate } from './candidates.js';
+import { MAX_CANDIDATES, selectCandidates, searchDates, type Candidate } from './candidates.js';
 
 const MIN = 60_000;
 /** The chart is prepared a few hours before departure; asking earlier only costs a call. */
@@ -46,6 +46,15 @@ export interface BuildDeps {
   replayNotes?(): string[];
 }
 
+/** Plain words for the provider errors people actually see. */
+function say(msg: string): string {
+  if (/SEAT_AVAILABILITY_ERROR/.test(msg))
+    return 'irctc.dev has no seat answer for this train and date';
+  if (/NOT_RECORDED/.test(msg)) return 'not in the recorded snapshots at that time';
+  if (/TRAIN_NOT_FOUND/.test(msg)) return 'irctc.dev lists no fare for this train';
+  return msg.slice(0, 80);
+}
+
 const hhmm = (iso: string) =>
   new Date(iso).toLocaleTimeString('en-GB', {
     timeZone: 'Asia/Kolkata',
@@ -70,7 +79,7 @@ async function attempt<T>(w: Work, what: string, fn: () => Promise<T>): Promise<
   try {
     return await fn();
   } catch (e) {
-    w.warnings.push(`${what} unavailable (${(e as Error).message.slice(0, 80)})`);
+    w.warnings.push(`${what} unavailable (${say((e as Error).message)})`);
     return undefined;
   }
 }
@@ -94,7 +103,11 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
   const cands = selectCandidates(found, earliestDep, [j.leg1.trainNo, j.leg2.trainNo]);
 
   const work: Work[] = cands.map((c) => ({ c, delayMin: 0, fares: [], seats: [], warnings: [] }));
-  const global: string[] = searchFailed.map((d) => `Train search for ${d} unavailable.`);
+  // A failed next-day search only matters when today's trains did not already fill the list.
+  const global: string[] =
+    cands.length < MAX_CANDIDATES
+      ? searchFailed.map((d) => `Train search for ${d} unavailable.`)
+      : [];
   if (
     s.state === 'CANCELLED' &&
     s.reasons.some((r) => r.code === 'LEG1_CANCELLED' || r.code === 'LEG1_SHORT_TERMINATED')
@@ -163,7 +176,7 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
       } catch (e) {
         const msg = (e as Error).message;
         if (i === 0 && classes.length > 1 && /SEAT_AVAILABILITY_ERROR/.test(msg)) continue;
-        w.warnings.push(`Seat availability unavailable (${msg.slice(0, 80)})`);
+        w.warnings.push(`Seat availability unavailable (${say(msg)})`);
         break;
       }
     }
@@ -267,6 +280,23 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
         : [];
     })();
     const cp = coach.get(sm.trainNo);
+    // One platform per option. The station board (irctc.dev) is preferred; the coach layout (RailRadar) names a platform
+    // too, and is used when the board has none. If they disagree, say so rather than show two platforms.
+    const platform = row?.platform
+      ? {
+          number: row.platform,
+          tentative: true as const,
+          source: row.source,
+          observedAt: row.observedAt,
+        }
+      : cp?.platform
+        ? {
+            number: cp.platform,
+            tentative: true as const,
+            source: cp.source,
+            observedAt: cp.observedAt,
+          }
+        : undefined;
     const why: string[] = [];
     if (i === 0 || score.arrival === 1)
       why.push(
@@ -281,6 +311,10 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
       `${slack} min spare after the minimum ${j.minTransferMin} min to change at ${j.interchange}`,
     );
     const warnings = [...w.warnings];
+    if (row?.platform && cp?.platform && row.platform !== cp.platform)
+      warnings.push(
+        `Platform ${row.platform} on the station board, but the coach layout is for platform ${cp.platform}.`,
+      );
     if (!seats.length && !warnings.some((x) => /availab/i.test(x)))
       warnings.push('No seat information.');
     return {
@@ -309,14 +343,7 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
         },
       }),
       fares,
-      ...(row?.platform && {
-        platform: {
-          number: row.platform,
-          tentative: true as const,
-          source: row.source,
-          observedAt: row.observedAt,
-        },
-      }),
+      ...(platform && { platform }),
       ...(cp && {
         coach: {
           formation: cp.formation,

@@ -149,7 +149,14 @@ function Card({
 
         {o.coach && (
           <>
-            <dt>Coach order{o.coach.platform ? ` on platform ${o.coach.platform}` : ''}</dt>
+            <dt>
+              Coach order
+              {o.coach.platform && o.coach.platform !== o.platform?.number
+                ? ` (layout is for platform ${o.coach.platform})`
+                : o.platform
+                  ? ` on platform ${o.platform.number}`
+                  : ''}
+            </dt>
             <dd>
               <span className="pb-formation">{o.coach.formation.split('-').join(' · ')}</span>{' '}
               <SourceAge source={o.coach.source} at={o.coach.observedAt} now={now} />

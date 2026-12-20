@@ -249,8 +249,13 @@ export async function pollJourney(deps: PollDeps, journeyId: string): Promise<Po
   // A train that has not started has no report to go stale: the "yet to start" status is itself a fresh observation.
   const lastRep = (l: LegLive): number | null =>
     l.lastReportedAt ?? (l.live?.runStatus === 'not-started' ? now : null);
+  // Only reports from THIS run feed the trend: a report older than the run's origin departure belongs to the previous
+  // day's run of the same train (or is a "yet to start" placeholder) and says nothing about today's delay.
+  const thisRun = (await store.recentLeg1Delays(j.id, RECENT_READINGS)).filter(
+    (r) => r.at >= originDeparture,
+  );
   const readings = withCurrentReading(
-    await store.recentLeg1Delays(j.id, RECENT_READINGS),
+    thisRun,
     l1.live && (d1 !== null || l1.live.runStatus === 'not-started')
       ? { at: lastRep(l1) ?? now, delayMinutes: d1 ?? 0 }
       : null,

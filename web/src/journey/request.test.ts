@@ -62,3 +62,14 @@ describe('buildRequest', () => {
     if (!b.ok) expect(b.error).toMatch(msg);
   });
 });
+
+describe('minimum transfer time', () => {
+  it('is sent as typed in More options (150 stays 150) and omitted when left blank', () => {
+    expect(ok({ ...base, minTransfer: '150' }).minTransferMin).toBe(150);
+    expect(
+      ok({ ...base, minTransfer: ' 150 ', replay: true, recordedDate: '2026-12-20' })
+        .minTransferMin,
+    ).toBe(150);
+    expect(ok(base).minTransferMin).toBeUndefined();
+  });
+});

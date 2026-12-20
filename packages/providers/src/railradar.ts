@@ -218,7 +218,11 @@ export class RailRadarProvider implements TrainDataProvider {
   async getRouteGeometry(trainNo: string, opts?: CallOptions): Promise<GeoJsonFeature | null> {
     try {
       const env = await this.get<RrRouteData>(`/trains/${trainNo}/route`, opts);
-      return env.data.geojson;
+      // The stops (with coordinates) ride along in properties so the route endpoint needs only this one call.
+      return {
+        ...env.data.geojson,
+        properties: { ...env.data.geojson.properties, stops: env.data.stops },
+      };
     } catch (e) {
       if (e instanceof ProviderError && e.status === 404) return null;
       throw e;

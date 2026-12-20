@@ -116,7 +116,8 @@ export interface RiskAssessment {
   hysteresis: HysteresisState;
 }
 
-export const TREND_CAP_MIN = 60;
+/** The trend term never adds more than this, nor more than the delay the train already has. */
+export const TREND_CAP_MIN = 30;
 export const TREND_FLOOR_MIN = -15;
 export const UNCERTAINTY_BASE_MIN = 5;
 export const UNCERTAINTY_PER_STALE_MIN = 0.5;
@@ -128,10 +129,20 @@ const HOUR = 3_600_000;
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
-/** Least-squares slope of delay over time, in minutes of delay per hour, using the last 3 readings. */
+/** A trend needs this many readings spanning at least this long; fewer or closer readings say nothing about a slope. */
+export const TREND_MIN_READINGS = 3;
+export const TREND_MIN_SPAN_MIN = 30;
+
+/**
+ * Least-squares slope of delay over time, in minutes of delay per hour, using the last 3 readings.
+ * Fewer than 3 readings, or readings spanning under 30 minutes, give slope 0: two close points once extrapolated a
+ * 15 min delay to +60 (replay 2026-12-20).
+ */
 export function delaySlopePerHour(readings: DelayReading[]): { slope: number; used: number } {
   const pts = readings.slice(-3);
-  if (pts.length < 2) return { slope: 0, used: pts.length };
+  if (pts.length < TREND_MIN_READINGS) return { slope: 0, used: pts.length };
+  if (pts[pts.length - 1]!.at - pts[0]!.at < TREND_MIN_SPAN_MIN * 60_000)
+    return { slope: 0, used: pts.length };
   const t0 = pts[0]!.at;
   const xs = pts.map((p) => (p.at - t0) / HOUR);
   const ys = pts.map((p) => p.delayMinutes);
@@ -176,11 +187,13 @@ const RANK: Record<RiskState, number> = { SAFE: 0, AT_RISK: 1, LIKELY_MISSED: 2,
 export function applyHysteresis(
   prev: HysteresisState | undefined,
   raw: RiskState,
+  /** True when only the trend term (not the measured delay) produced a two-level jump: that needs the usual 2 readings. */
+  trendOnlyJump = false,
 ): HysteresisState & { immediate: boolean } {
   if (!prev) return { state: raw, immediate: false };
   if (raw === prev.state) return { state: prev.state, immediate: false };
   const up = RANK[raw] - RANK[prev.state];
-  if (raw === 'CANCELLED' || up >= 2) return { state: raw, immediate: true };
+  if (raw === 'CANCELLED' || (up >= 2 && !trendOnlyJump)) return { state: raw, immediate: true };
   const count = prev.pending?.state === raw ? prev.pending.count + 1 : 1;
   if (count >= 2) return { state: raw, immediate: false };
   return { state: prev.state, pending: { state: raw, count }, immediate: false };
@@ -198,7 +211,9 @@ export function assessRisk(input: RiskInput, prev?: HysteresisState): RiskAssess
     add('LEG1_NO_LIVE_DATA', `No live delay reading for ${leg1.trainNo}; assuming it is on time.`);
   const { slope, used } = delaySlopePerHour(leg1.readings);
   const hoursRemaining = Math.max(0, (leg1.scheduledArrival + currentDelay * MIN - now) / HOUR);
-  const trend = clamp(slope * hoursRemaining, TREND_FLOOR_MIN, TREND_CAP_MIN);
+  // Cap: at most the delay the train already has (never negative) and at most TREND_CAP_MIN.
+  const trendCap = Math.max(0, Math.min(currentDelay, TREND_CAP_MIN));
+  const trend = clamp(slope * hoursRemaining, TREND_FLOOR_MIN, trendCap);
   const leg1Arrival = leg1.scheduledArrival + (currentDelay + trend) * MIN;
 
   // Leg 2: scheduled departure + its own delay (the fog insight: it is often late too).
@@ -277,7 +292,15 @@ export function assessRisk(input: RiskInput, prev?: HysteresisState): RiskAssess
         : `${leg2.trainNo} last reported ${r1(s2)} min ago.`,
     );
 
-  const h = applyHysteresis(prev, rawState);
+  // Would the measured delay alone (trend 0) have made the same jump? If not, the trend term caused it.
+  const rawWithoutTrend =
+    rawState === 'CANCELLED' ? rawState : rawStateFor(bufferMin + trend, uTotal);
+  const trendOnlyJump =
+    prev !== undefined &&
+    rawState !== 'CANCELLED' &&
+    RANK[rawState] - RANK[prev.state] >= 2 &&
+    RANK[rawWithoutTrend] - RANK[prev.state] < 2;
+  const h = applyHysteresis(prev, rawState, trendOnlyJump);
   if (h.immediate) add('ESCALATED_IMMEDIATELY', `Moved straight to ${h.state}.`);
   else if (h.pending)
     add(
