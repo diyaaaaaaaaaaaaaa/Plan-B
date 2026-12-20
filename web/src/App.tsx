@@ -4,6 +4,7 @@ import { getProfile, saveProfile, type Profile } from './api';
 import { WhatsAppPanels } from './WhatsApp';
 import { JourneyApp } from './journey/JourneyApp';
 import { useHash } from './journey/useHash';
+import { Mascot } from './Mascot';
 import {
   confirmSignup,
   currentUserEmail,
@@ -21,8 +22,13 @@ function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="shell">
       <header>
-        <h1>Fog Mode</h1>
-        <p>Calm until your connection is at risk. Then a plan B.</p>
+        <div className="brandrow">
+          <Mascot size={64} />
+          <div>
+            <h1>Fog Mode</h1>
+            <p>Calm until your connection is at risk. Then a plan B.</p>
+          </div>
+        </div>
       </header>
       <main>{children}</main>
       <footer>

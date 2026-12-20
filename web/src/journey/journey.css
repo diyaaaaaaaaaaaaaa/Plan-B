@@ -1217,3 +1217,18 @@ select:focus-visible {
   font-size: 0.85rem;
   border-width: 1px;
 }
+
+/* --- Final polish: mascot --- */
+.jhead .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.hero > .mascot {
+  display: flex;
+  margin-bottom: 0.5rem;
+}
+.hero {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
+  border-radius: 1rem;
+}

@@ -19,6 +19,7 @@ import {
 import { PlanBPanel } from './PlanBPanel';
 import { ReplayControls } from './ReplayControls';
 import { VoiceNote } from './VoiceNote';
+import { Mascot, moodFor } from '../Mascot';
 import { SourceAge } from './SourceAge';
 import { Timeline } from './Timeline';
 
@@ -165,6 +166,7 @@ export function JourneyDetail({ id }: { id: string }) {
               </>
             ) : (
               <>
+                <Mascot mood={moodFor(latest.state)} size={72} speak />
                 <span className={`badge badge-${latest.state} big`}>
                   {STATE_LABEL[latest.state]}
                 </span>

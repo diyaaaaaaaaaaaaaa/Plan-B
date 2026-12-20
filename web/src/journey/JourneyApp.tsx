@@ -3,6 +3,7 @@ import { JourneyList } from './JourneyList';
 import { NewJourney } from './NewJourney';
 import { useHash } from './useHash';
 import './journey.css';
+import { Mascot } from '../Mascot';
 
 export function JourneyApp({ onLogout }: { onLogout: () => void }) {
   const hash = useHash();
@@ -11,7 +12,7 @@ export function JourneyApp({ onLogout }: { onLogout: () => void }) {
     <div className="jshell">
       <header className="jhead">
         <a className="brand" href="#/journeys">
-          Fog Mode
+          <Mascot size={36} /> Fog Mode
         </a>
         <nav aria-label="Main">
           <a href="#/journeys">Journeys</a>
