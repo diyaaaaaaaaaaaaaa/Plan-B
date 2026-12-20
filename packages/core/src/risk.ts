@@ -70,6 +70,8 @@ export type ReasonCode =
   | 'LEG1_STALE'
   | 'LEG2_STALE'
   | 'HELD_PENDING_CONFIRMATION'
+  | 'HELD_WHILE_BUFFER_NEGATIVE'
+  | 'STATE_FROZEN'
   | 'ESCALATED_IMMEDIATELY';
 
 export interface Reason {
@@ -300,7 +302,28 @@ export function assessRisk(input: RiskInput, prev?: HysteresisState): RiskAssess
     rawState !== 'CANCELLED' &&
     RANK[rawState] - RANK[prev.state] >= 2 &&
     RANK[rawWithoutTrend] - RANK[prev.state] < 2;
-  const h = applyHysteresis(prev, rawState, trendOnlyJump);
+  // Leg 2 is due to have left: nothing a later reading says can change the outcome, so the state is final.
+  const frozen = prev !== undefined && now >= leg2Departure;
+  // Once LIKELY_MISSED, only a positive buffer (on 2 consecutive readings, via the usual hysteresis) lets it relax:
+  // uncertainty alone must not talk a negative buffer back down to AT_RISK.
+  const heldNegative =
+    !frozen &&
+    prev?.state === 'LIKELY_MISSED' &&
+    rawState !== 'CANCELLED' &&
+    RANK[rawState] < RANK.LIKELY_MISSED &&
+    bufferMin <= 0;
+  const h: HysteresisState & { immediate: boolean } = frozen
+    ? { state: prev.state, immediate: false }
+    : heldNegative
+      ? { state: prev.state, immediate: false }
+      : applyHysteresis(prev, rawState, trendOnlyJump);
+  if (frozen)
+    add('STATE_FROZEN', `${leg2.trainNo} is due to have left: the state stays ${h.state}.`);
+  else if (heldNegative)
+    add(
+      'HELD_WHILE_BUFFER_NEGATIVE',
+      `Buffer is still ${r1(bufferMin)} min; staying LIKELY_MISSED until it is positive on 2 readings in a row.`,
+    );
   if (h.immediate) add('ESCALATED_IMMEDIATELY', `Moved straight to ${h.state}.`);
   else if (h.pending)
     add(

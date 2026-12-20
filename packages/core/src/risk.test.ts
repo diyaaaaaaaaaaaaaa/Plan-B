@@ -226,6 +226,39 @@ describe('required: flapping readings do not alert', () => {
     const second = assessRisk(rising, first.hysteresis);
     expect(second.state).toBe('LIKELY_MISSED');
   });
+  it('LIKELY_MISSED does not relax to AT_RISK while the buffer is still negative', () => {
+    const lm: HysteresisState = { state: 'LIKELY_MISSED' };
+    // delay 30: buffer -10, uncertainty 10 -> raw AT_RISK, but the buffer is negative
+    let a = assessRisk(delayed(30), lm);
+    expect(a.bufferMin).toBeCloseTo(-10);
+    expect(a.rawState).toBe('AT_RISK');
+    for (let i = 0; i < 4; i++) {
+      expect(a.state).toBe('LIKELY_MISSED');
+      expect(a.hysteresis.pending).toBeUndefined();
+      expect(a.reasons.map((r) => r.code)).toContain('HELD_WHILE_BUFFER_NEGATIVE');
+      a = assessRisk(delayed(30), a.hysteresis);
+    }
+  });
+  it('relaxes only after 2 consecutive readings with a positive buffer', () => {
+    let a = assessRisk(delayed(30), { state: 'LIKELY_MISSED' });
+    a = assessRisk(delayed(15), a.hysteresis); // buffer +5: first confirmation
+    expect(a.state).toBe('LIKELY_MISSED');
+    a = assessRisk(delayed(30), a.hysteresis); // negative again: the count restarts
+    a = assessRisk(delayed(15), a.hysteresis);
+    expect(a.state).toBe('LIKELY_MISSED');
+    a = assessRisk(delayed(15), a.hysteresis);
+    expect(a.state).toBe('AT_RISK');
+    expect(a.changed).toBe(true);
+  });
+  it('freezes the state once leg 2 is due to have left', () => {
+    const late = (d: number) => input({ now: DEP + 5 * MIN, l1: { readings: [read(d)] } });
+    const a = assessRisk(late(100), { state: 'SAFE' });
+    expect(a.state).toBe('SAFE');
+    expect(a.changed).toBe(false);
+    expect(a.reasons.map((r) => r.code)).toContain('STATE_FROZEN');
+    expect(assessRisk(late(0), { state: 'LIKELY_MISSED' }).state).toBe('LIKELY_MISSED');
+    expect(assessRisk(late(0)).state).toBe('SAFE'); // the first reading is still assessed normally
+  });
   it('de-escalation needs two consecutive readings of the same new state', () => {
     const lm: HysteresisState = { state: 'LIKELY_MISSED' };
     let a = assessRisk(delayed(0), lm); // raw SAFE
