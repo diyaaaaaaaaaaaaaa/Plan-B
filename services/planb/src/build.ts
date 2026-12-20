@@ -1,9 +1,11 @@
 import {
+  cancellationEffect,
   deriveStartDate,
   istIso,
   rankOrder,
   scoreCandidates,
   type Availability,
+  type CancellationInfo,
   type Fare,
   type FareInfo,
   type Journey,
@@ -48,6 +50,8 @@ export interface BuildDeps {
   log(e: Record<string, unknown>): void;
   /** Replay with recorded snapshots: what was served and when it was recorded (replaces the "fetched now" warning). */
   replayNotes?(): string[];
+  /** Cancelled-trains list for a run start date (provider-cached 1 h). Absent in replay: no lists are recorded. */
+  cancellations?(date: string): Promise<CancellationInfo[]>;
 }
 
 /** Plain words for the provider errors people actually see. */
@@ -143,8 +147,25 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
       if (!w.live) w.warnings.push('No live delay data: shown on time, which may not be true.');
     }),
   );
+  // F2.6: a candidate on the cancelled-trains list for its run date (fully, or partly over our stretch) is not an option.
+  const lists = new Map<string, CancellationInfo[]>();
+  if (deps.cancellations)
+    for (const d of new Set(work.flatMap((w) => (w.startDate ? [w.startDate] : [])))) {
+      try {
+        lists.set(d, await deps.cancellations(d));
+      } catch {
+        /* no list: live status still drops cancelled trains */
+      }
+    }
+  const onCancelList = (w: Work) =>
+    (lists.get(w.startDate ?? '') ?? []).some(
+      (i) =>
+        i.trainNo === w.c.summary.trainNo &&
+        w.schedule &&
+        cancellationEffect(i, { board: j.interchange, alight: dest }, w.schedule.stops) !== null,
+    );
   // A cancelled train is not an option.
-  const live = work.filter((w) => w.live?.runStatus !== 'cancelled');
+  const live = work.filter((w) => w.live?.runStatus !== 'cancelled' && !onCancelList(w));
 
   // ---- irctc.dev 10/min endpoints, in priority order, each gated ----
   let board: StationBoardEntry[] | undefined;

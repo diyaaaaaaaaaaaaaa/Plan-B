@@ -21,6 +21,7 @@ import {
   type Schedule,
   type TrainDataProvider,
 } from '@fogmode/core';
+import { checkCancellations, type CancellationCheck } from './cancel.js';
 import { CRITICAL_WINDOW_MIN, fetchLeg, type LegLive } from './live.js';
 
 const MIN = 60_000;
@@ -243,6 +244,11 @@ export async function pollJourney(deps: PollDeps, journeyId: string): Promise<Po
     }),
   ]);
   for (const n of [...l1.notes, ...l2.notes]) log({ event: 'poll_note', journeyId: j.id, note: n });
+  // F2.6: the cancelled-trains list. Replay has no recorded lists (nothing records them), so it relies on live-status
+  // exceptions and never calls the live provider.
+  const canc: CancellationCheck = deps.replayMode
+    ? {}
+    : await checkCancellations(deps.irctc, j, s1, s2, now, log);
 
   const nowIso = istIso(now);
   const d1 = l1.live?.delayMinutes ?? null;
@@ -270,8 +276,8 @@ export async function pollJourney(deps: PollDeps, journeyId: string): Promise<Po
         scheduledArrival,
         readings,
         lastReportedAt: lastRep(l1),
-        cancelled: l1.live?.runStatus === 'cancelled',
-        shortTerminated: shortTerminated(l1.live),
+        cancelled: l1.live?.runStatus === 'cancelled' || canc.leg1?.effect === 'cancelled',
+        shortTerminated: shortTerminated(l1.live) || canc.leg1?.effect === 'short-terminated',
       },
       leg2: {
         trainNo: j.leg2.trainNo,
@@ -281,14 +287,19 @@ export async function pollJourney(deps: PollDeps, journeyId: string): Promise<Po
         hasDepartedSource: leg2Departed,
         expectedDepartureDelay: leg2Departed ? null : (l2.live?.delayMinutes ?? null),
         lastReportedAt: lastRep(l2),
-        cancelled: l2.live?.runStatus === 'cancelled',
-        shortTerminated: shortTerminated(l2.live),
+        cancelled: l2.live?.runStatus === 'cancelled' || canc.leg2?.effect === 'cancelled',
+        shortTerminated: shortTerminated(l2.live) || canc.leg2?.effect === 'short-terminated',
       },
     },
     await store.lastHysteresis(j.id),
   );
 
   const snapshot = toSnapshot(nowIso, assessment, j, l1, l2, scheduledArrival, scheduledDeparture);
+  // The list's wording replaces the engine's generic "is cancelled" reason for the same code.
+  for (const lc of [canc.leg1, canc.leg2]) {
+    if (!lc) continue;
+    snapshot.reasons = [...snapshot.reasons.filter((r) => r.code !== lc.reason.code), lc.reason];
+  }
   const lastAlertMs = meta.lastAlertAt ? Date.parse(meta.lastAlertAt) : null;
   let planB =
     assessment.state === 'LIKELY_MISSED' ||

@@ -62,6 +62,10 @@ export async function handler(event: PlanBEvent): Promise<PlanB> {
         ? { acquire: async () => true }
         : new WindowLimiter(GATE_MAX, 60_000, Date.now() + BUDGET_MS),
       ...(useSnaps && { replayNotes: () => snaps!.notes() }),
+      // Cancelled-trains list (1 h cache). Replay has no recorded lists, so it is skipped there.
+      ...(!event.replay && {
+        cancellations: (d: string) => providers.irctcdev.getCancellations(d),
+      }),
       log: (e) => console.log(JSON.stringify(e)),
     },
     {

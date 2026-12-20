@@ -124,6 +124,9 @@ export interface CancellationInfo extends Sourced {
   /** Lowercased provider type, e.g. cancelled, partially_cancelled, diverted, rescheduled. */
   type: string;
   message?: string;
+  /** Partial cancellations (irctc.dev): the first and last station codes that are NOT served. */
+  cancelledFrom?: string;
+  cancelledTo?: string;
 }
 
 export interface CoachPosition extends Sourced {

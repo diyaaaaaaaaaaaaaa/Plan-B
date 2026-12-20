@@ -91,6 +91,8 @@ interface Opts {
   seatErrors?: string[];
   /** adds a third (dearest) class to every train's fares */
   threeClasses?: boolean;
+  /** cancelled-trains list (no list function when undefined) */
+  cancelledList?: { trainNo: string; type: string; cancelledFrom?: string; cancelledTo?: string }[];
 }
 
 function fake(o: Opts = {}) {
@@ -221,6 +223,10 @@ function fake(o: Opts = {}) {
     data,
     live: liveP,
     gate: { acquire: async () => allowed-- > 0 },
+    ...(o.cancelledList && {
+      cancellations: async (d: string) =>
+        o.cancelledList!.map((c) => ({ ...src, trainName: c.trainNo, startDate: d, ...c })),
+    }),
     log: () => undefined,
   };
   return { deps, calls };
@@ -281,6 +287,19 @@ describe('buildPlanB (F2.1-F2.3)', () => {
       nowMs: istInstant(D, '02:00'),
     });
     expect(far.options[0]!.vacantBerths).toBeUndefined();
+  });
+
+  it('drops a candidate on the cancelled-trains list, fully or over its stretch, and keeps the rest', async () => {
+    const full = await run({ cancelledList: [{ trainNo: 'B', type: 'fully_cancelled' }] });
+    expect(full.p.options.map((o) => o.trainNo).sort()).toEqual(['A', 'C']);
+    const partial = await run({
+      cancelledList: [
+        { trainNo: 'A', type: 'partially_cancelled', cancelledFrom: 'NDLS', cancelledTo: 'LKO' },
+      ],
+    });
+    expect(partial.p.options.map((o) => o.trainNo).sort()).toEqual(['B', 'C']);
+    const none = await run({ cancelledList: [] });
+    expect(none.p.options).toHaveLength(3);
   });
 
   it('fetches up to 2 more classes for the top 3 options only, and a failed class does not fail the build', async () => {

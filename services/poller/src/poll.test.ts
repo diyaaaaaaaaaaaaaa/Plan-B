@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { IrctcDevProvider, RailRadarProvider } from '@fogmode/providers';
 import type {
   AlertEvent,
+  CancellationInfo,
   HysteresisState,
   Journey,
   LiveStatus,
@@ -88,6 +89,8 @@ function setup(opts: {
   planB?: PlanB | null;
   buildPlanB?: PollDeps['buildPlanB'];
   hyst?: HysteresisState;
+  /** cancelled-trains list served by irctc.dev (an Error = the lookup fails) */
+  cancelled?: CancellationInfo[] | Error;
   prior?: { at: number; delayMinutes: number }[];
   now: string;
 }) {
@@ -98,7 +101,7 @@ function setup(opts: {
   const published: AlertEvent[] = [];
   const schedule: { id: string; rateMin: number; startMs?: number; endMs: number }[] = [];
   const removed: string[] = [];
-  const calls = { irctc: [] as string[], rr: [] as string[] };
+  const calls = { irctc: [] as string[], rr: [] as string[], cancel: [] as string[] };
   let nowMs = T(opts.now);
   let id = 0;
   const provider = (
@@ -146,7 +149,14 @@ function setup(opts: {
       name: 'sched',
       getSchedule: async (n: string) => SCHEDULES[n]!,
     } as unknown as TrainDataProvider,
-    irctc: provider(opts.irctc, calls.irctc, 'irctc'),
+    irctc: {
+      ...provider(opts.irctc, calls.irctc, 'irctc'),
+      getCancellations: async (d: string) => {
+        calls.cancel.push(d);
+        if (opts.cancelled instanceof Error) throw opts.cancelled;
+        return (opts.cancelled ?? []).filter((c) => c.startDate === d);
+      },
+    } as unknown as TrainDataProvider,
     railradar: provider(opts.rr, calls.rr, 'rr'),
     publish: async (e) => void published.push(e),
     upsertSchedule: async (jid, o) => void schedule.push({ id: jid, ...o }),
@@ -169,6 +179,96 @@ function setup(opts: {
     setLive: (irctc: Record<string, LiveStatus | Error>) => void (opts.irctc = irctc),
   };
 }
+
+const CANC = (o: Partial<CancellationInfo>): CancellationInfo => ({
+  source: 'irctcdev',
+  observedAt: '2026-12-19T02:30:00Z',
+  trainNo: '15128',
+  trainName: 'X',
+  startDate: '2026-12-19',
+  type: 'fully_cancelled',
+  ...o,
+});
+
+describe('F2.6 cancelled-trains list', () => {
+  const fine = {
+    '12006': live('12006', { delayMinutes: 0, lastReportedAt: iso('07:58') }),
+    '15128': live('15128', { delayMinutes: 0 }),
+  };
+  it('a leg on the list is CANCELLED immediately with the list as the reason, and a Plan B is built', async () => {
+    const built: unknown[] = [];
+    const t = setup({
+      now: '08:00',
+      journey: { ...JOURNEY, currentState: 'SAFE' },
+      irctc: fine,
+      cancelled: [CANC({})],
+      buildPlanB: async (i) => (built.push(i), null),
+    });
+    const out = await pollJourney(t.deps, 'j1');
+    expect(out).toMatchObject({ state: 'CANCELLED', alert: 'STATE_CHANGE' });
+    expect(built).toHaveLength(1);
+    const reason = t.saved[0]!.snapshot.reasons.find((r) => r.code === 'LEG2_CANCELLED')!;
+    expect(reason.text).toContain("15128 appears on today's cancelled-trains list");
+    expect(reason.text).toContain('irctc.dev');
+  });
+  it('a partial cancellation covering the interchange counts as short-terminated; one beyond it does not', async () => {
+    const run = async (from: string, to: string) => {
+      const t = setup({
+        now: '08:00',
+        journey: { ...JOURNEY, currentState: 'SAFE' },
+        irctc: fine,
+        cancelled: [
+          CANC({
+            trainNo: '15128',
+            type: 'partially_cancelled',
+            cancelledFrom: from,
+            cancelledTo: to,
+          }),
+        ],
+      });
+      return pollJourney(t.deps, 'j1');
+    };
+    expect(await run('NDLS', 'LKO')).toMatchObject({ state: 'CANCELLED' });
+    expect(await run('XXXX', 'YYYY')).not.toMatchObject({ state: 'CANCELLED' }); // unknown stations: never guessed
+  });
+  it('another train on the list, or a failed lookup, changes nothing', async () => {
+    const other = setup({
+      now: '08:00',
+      journey: { ...JOURNEY, currentState: 'SAFE' },
+      irctc: fine,
+      cancelled: [CANC({ trainNo: '99999' })],
+    });
+    expect(await pollJourney(other.deps, 'j1')).not.toMatchObject({ state: 'CANCELLED' });
+    const failed = setup({
+      now: '08:00',
+      journey: { ...JOURNEY, currentState: 'SAFE' },
+      irctc: fine,
+      cancelled: new Error('boom'),
+    });
+    expect(await pollJourney(failed.deps, 'j1')).not.toMatchObject({ state: 'CANCELLED' });
+  });
+  it('asks the list once per leg date per poll (the provider caches it for an hour)', async () => {
+    const t = setup({ now: '08:00', journey: { ...JOURNEY, currentState: 'SAFE' }, irctc: fine });
+    await pollJourney(t.deps, 'j1');
+    expect(t.calls.cancel).toEqual(['2026-12-19', '2026-12-19']);
+  });
+  it('replay never calls the list', async () => {
+    const t = setup({
+      now: '08:00',
+      journey: {
+        ...JOURNEY,
+        mode: 'replay',
+        replay: { recordedDate: '2026-12-19', speed: 60 },
+        currentState: 'SAFE',
+      },
+      irctc: fine,
+      cancelled: [CANC({})],
+    });
+    await pollJourney({ ...t.deps, replayMode: true }, 'j1');
+    expect(t.calls.cancel).toEqual([]);
+    expect(t.saved[0]!.snapshot.state).not.toBe('CANCELLED');
+  });
+});
 
 describe('pollJourney: normal path', () => {
   it('SAFE morning: irctc.dev only, no alert, schedule set to the 15-minute cadence', async () => {

@@ -252,6 +252,8 @@ export class IrctcDevProvider implements TrainDataProvider {
         trainName: t.trainName,
         startDate: date,
         type: t.cancellationType.toLowerCase(),
+        cancelledFrom: t.cancelledFromStation,
+        cancelledTo: t.cancelledToStation,
       }));
   }
 
