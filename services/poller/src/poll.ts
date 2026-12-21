@@ -299,6 +299,17 @@ export async function pollJourney(deps: PollDeps, journeyId: string): Promise<Po
   );
 
   const snapshot = toSnapshot(nowIso, assessment, j, l1, l2, scheduledArrival, scheduledDeparture);
+  // 2.2: when our own limits held back a fresh reading, say so instead of failing. The engine already widens the
+  // uncertainty for an old report; this tells people why.
+  const limitedTrains = [
+    ...(l1.limited ? [j.leg1.trainNo] : []),
+    ...(l2.limited ? [j.leg2.trainNo] : []),
+  ];
+  if (limitedTrains.length)
+    snapshot.reasons.push({
+      code: 'DATA_LIMITED',
+      text: `Live data for ${limitedTrains.join(' and ')} may be a few minutes old: we are pacing calls to our train-data provider.`,
+    });
   // The list's wording replaces the engine's generic "is cancelled" reason for the same code.
   for (const lc of [canc.leg1, canc.leg2]) {
     if (!lc) continue;
@@ -341,6 +352,7 @@ export async function pollJourney(deps: PollDeps, journeyId: string): Promise<Po
     }
   }
   const pollEveryMin = cadenceMin(assessment.leg1ProjectedArrival - now);
+  const lagRatio = pollLagRatio(now, j.currentStateAt, meta.pollEveryMin, originDeparture);
   const newMeta: PollMeta = { pollEveryMin, lastAlertAt: kind ? nowIso : meta.lastAlertAt };
 
   // Store first, publish second: a failed publish is retried by the next poll's alert rules only for reminders,
@@ -399,8 +411,27 @@ export async function pollJourney(deps: PollDeps, journeyId: string): Promise<Po
     leg1Src: l1.live?.source ?? 'none',
     leg2Src: l2.live?.source ?? 'none',
     railradar: [l1.railradarReason, l2.railradarReason].filter(Boolean),
+    ...(limitedTrains.length && { limited: limitedTrains }),
+    ...(lagRatio !== null && !deps.replayMode && { lagRatio }),
   });
   return { kind: 'polled', state: assessment.state, alert: kind, pollEveryMin };
+}
+
+/**
+ * 2.5 poller lag: time since this journey's previous saved reading divided by the cadence it was told to keep.
+ * 1 = on time. Null when there is no previous in-window reading to compare with (the first tick of the window, or the
+ * reading taken when the journey was created hours earlier).
+ */
+export function pollLagRatio(
+  now: number,
+  previousAt: string | undefined,
+  cadenceMin: number | undefined,
+  originDeparture: number,
+): number | null {
+  if (!previousAt || !cadenceMin) return null;
+  const prev = Date.parse(previousAt);
+  if (Number.isNaN(prev) || prev < originDeparture - POLL_LEAD_MIN * MIN) return null;
+  return Math.round(((now - prev) / (cadenceMin * MIN)) * 100) / 100;
 }
 
 interface Times {

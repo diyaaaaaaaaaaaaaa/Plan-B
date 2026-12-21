@@ -28,8 +28,9 @@ const scheduler = schedulerAdapter({
 const deps: PollDeps = {
   store: dynamoPollStore(table),
   schedules: providers.composite,
-  irctc: providers.irctcdev,
-  railradar: providers.railradar,
+  // Live-status order comes from PROVIDER_CONFIG (2.4); default irctc.dev primary, RailRadar fallback.
+  irctc: providers.live.primary,
+  railradar: providers.live.fallback,
   publish: async (e) => {
     await sns.send(
       new PublishCommand({
@@ -60,8 +61,27 @@ const deps: PollDeps = {
   now: () => Date.now(),
   newId: () => randomUUID(),
   journeyUrl: (id) => `${process.env.WEB_BASE_URL ?? 'http://localhost:5173'}/journeys/${id}`,
-  log: (e) => console.log(JSON.stringify(e)),
+  log: (e) => console.log(JSON.stringify(withLagMetric(e))),
 };
+
+/** 2.5: the poller-lag figure as a CloudWatch Embedded Metric (alarm PollerLagAlarm); other log lines unchanged. */
+function withLagMetric(e: Record<string, unknown>): Record<string, unknown> {
+  if (e.event !== 'polled' || typeof e.lagRatio !== 'number') return e;
+  return {
+    ...e,
+    PollLagRatio: e.lagRatio,
+    _aws: {
+      Timestamp: Date.now(),
+      CloudWatchMetrics: [
+        {
+          Namespace: `FogMode/${process.env.STAGE ?? 'dev'}`,
+          Dimensions: [[]],
+          Metrics: [{ Name: 'PollLagRatio', Unit: 'None' }],
+        },
+      ],
+    },
+  };
+}
 
 interface PollerEvent {
   action: 'start' | 'poll' | 'stop';

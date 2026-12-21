@@ -2,8 +2,8 @@ import type { LiveStatus, TrainDataProvider } from '@fogmode/core';
 import { GetCommand, PutCommand, type DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { describe, expect, it } from 'vitest';
 import { CachedProvider, DynamoCache, MemoryCache, TTL } from './cache.js';
-import { QuotaExceededError } from './errors.js';
-import { MemoryQuotaStore, QuotaGuard } from './quota.js';
+import { QuotaExceededError, RateLimitedError } from './errors.js';
+import { defaultRateRule, isLimitRefusal, MemoryQuotaStore, QuotaGuard } from './quota.js';
 
 const status = (n: number): LiveStatus => ({
   source: 'railradar',
@@ -143,5 +143,71 @@ describe('QuotaGuard', () => {
     await expect(g.reserve('railradar')).rejects.toBeInstanceOf(QuotaExceededError);
     setNow('2026-12-19T19:00:00Z'); // 00:30 IST on the 20th
     await expect(g.reserve('railradar')).resolves.toBeUndefined();
+  });
+});
+
+describe('QuotaGuard rate windows and monthly floor', () => {
+  const make = (now = { t: Date.parse('2026-12-19T04:00:10Z') }) => {
+    const store = new MemoryQuotaStore();
+    const g = new QuotaGuard(store, {
+      limits: { railradar: 1000, irctcdev: 1000 },
+      now: () => now.t,
+    });
+    return { g, store, now };
+  };
+
+  it('maps irctc.dev paths to the probed limits', () => {
+    expect(defaultRateRule('irctcdev', '/api/v1/live/12006?date=2026-12-19')).toMatchObject({
+      bucket: 'live',
+      max: 9,
+    });
+    expect(defaultRateRule('irctcdev', '/api/v1/trains/12006/fare?from=NDLS')).toMatchObject({
+      bucket: 'live',
+    });
+    expect(defaultRateRule('irctcdev', '/api/v1/trains/12006')).toMatchObject({ bucket: 'train' });
+    expect(defaultRateRule('irctcdev', '/api/v1/trains/search?from=A&to=B')).toMatchObject({
+      bucket: 'search',
+    });
+    expect(defaultRateRule('irctcdev', '/api/v1/trains/cancelled')).toMatchObject({
+      bucket: 'search',
+    });
+    expect(defaultRateRule('railradar', '/trains/12006/live')).toMatchObject({ max: 28 });
+  });
+
+  it('live bucket: 7 normal calls a minute, 2 more kept for critical, the 10th refused, frees up next minute', async () => {
+    const { g, now } = make();
+    for (let i = 0; i < 7; i++) await g.reserve('irctcdev', false, '/api/v1/live/1');
+    await expect(g.reserve('irctcdev', false, '/api/v1/live/1')).rejects.toBeInstanceOf(
+      RateLimitedError,
+    );
+    await g.reserve('irctcdev', true, '/api/v1/live/1');
+    await g.reserve('irctcdev', true, '/api/v1/live/1');
+    const err = await g.reserve('irctcdev', true, '/api/v1/live/2').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(RateLimitedError);
+    expect(isLimitRefusal(err)).toBe(true);
+    // other buckets are separate
+    await expect(g.reserve('irctcdev', false, '/api/v1/trains/search?x')).resolves.toBeUndefined();
+    now.t += 60_000;
+    await expect(g.reserve('irctcdev', false, '/api/v1/live/1')).resolves.toBeUndefined();
+  });
+
+  it('a refused call is not counted against the daily budget', async () => {
+    const { g, store } = make();
+    for (let i = 0; i < 12; i++)
+      await g.reserve('irctcdev', false, '/api/v1/live/1').catch(() => {});
+    expect(await store.get('QUOTA#irctcdev#2026-12-19')).toBe(7);
+  });
+
+  it('RailRadar stops non-critical at 150 left this month and critical at 50', async () => {
+    const { g, store } = make();
+    await g.observe('railradar', new Headers({ 'x-ratelimit-remaining-month': '150' }));
+    expect(await store.getMonthRemaining('railradar')).toBe(150);
+    await expect(g.reserve('railradar')).rejects.toMatchObject({ period: 'monthly' });
+    await expect(g.reserve('railradar', true)).resolves.toBeUndefined();
+    await store.setMonthRemaining('railradar', 50);
+    await expect(g.reserve('railradar', true)).rejects.toBeInstanceOf(QuotaExceededError);
+    // irctc.dev has no monthly figure
+    await g.observe('irctcdev', new Headers({ 'x-ratelimit-remaining-month': '0' }));
+    await expect(g.reserve('irctcdev')).resolves.toBeUndefined();
   });
 });

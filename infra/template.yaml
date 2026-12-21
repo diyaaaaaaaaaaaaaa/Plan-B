@@ -62,8 +62,21 @@ Parameters:
     Default: http://localhost:5173/*
     Description: Web origins allowed to use the Amazon Location map key (add the Amplify URL later)
 
+  # --- Phase 2 parameters ---
+  ProviderConfig:
+    Type: String
+    Default: ''
+    Description: >-
+      JSON provider routing (Phase 2.4), empty = defaults. Example to make RailRadar the poller's primary live source:
+      {"liveOrder":["railradar","irctcdev"]}. Keys: routes (per-method order), liveOrder ([primary, fallback]).
+  AlarmEmail:
+    Type: String
+    Default: ''
+    Description: Email subscribed to the ops alarm topic (Lambda errors, throttles, notifier DLQ, poller lag, quota). Empty = no subscription
+
 Conditions:
   MakeBudget: !Equals [!Ref CreateBudget, 'true']
+  HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
   RecorderOn: !Equals [!Ref RecorderEnabled, 'true']
   IsDev: !Equals [!Ref Stage, dev]
 
@@ -79,6 +92,7 @@ Globals:
         SSM_PREFIX: !Ref SsmPrefix
         TABLE_NAME: !Ref Table
         BUCKET_NAME: !Ref Bucket
+        PROVIDER_CONFIG: !Ref ProviderConfig
 
 Resources:
   Table:
@@ -544,6 +558,8 @@ Resources:
     Properties:
       CodeUri: ../.build/notify-email/
       Handler: handler.handler
+      # 2.5: an alert that still fails after Lambda's 2 async retries lands in the DLQ instead of vanishing.
+      DeadLetterQueue: { Type: SQS, TargetArn: !GetAtt NotifyDLQ.Arn }
       Timeout: 60
       Environment:
         Variables:
@@ -568,7 +584,10 @@ Resources:
       Events:
         Alert:
           Type: SNS
-          Properties: { Topic: !Ref AlertTopic }
+          Properties:
+            Topic: !Ref AlertTopic
+            # SNS-side delivery failures (throttled or missing function) go to the same DLQ.
+            RedrivePolicy: { deadLetterTargetArn: !GetAtt NotifyDLQ.Arn }
 
   NotifyEmailLogGroup:
     Type: AWS::Logs::LogGroup
@@ -582,6 +601,8 @@ Resources:
     Properties:
       CodeUri: ../.build/notify-whatsapp/
       Handler: handler.handler
+      # 2.5: an alert that still fails after Lambda's 2 async retries lands in the DLQ instead of vanishing.
+      DeadLetterQueue: { Type: SQS, TargetArn: !GetAtt NotifyDLQ.Arn }
       Timeout: 120 # waits for Twilio's 1 message / 3 s slots
       Environment:
         Variables:
@@ -611,7 +632,10 @@ Resources:
       Events:
         Alert:
           Type: SNS
-          Properties: { Topic: !Ref AlertTopic }
+          Properties:
+            Topic: !Ref AlertTopic
+            # SNS-side delivery failures (throttled or missing function) go to the same DLQ.
+            RedrivePolicy: { deadLetterTargetArn: !GetAtt NotifyDLQ.Arn }
 
   NotifyWhatsAppLogGroup:
     Type: AWS::Logs::LogGroup
@@ -676,6 +700,197 @@ Resources:
         AllowResources: [!Sub 'arn:${AWS::Partition}:geo-maps:${AWS::Region}::provider/default']
         AllowReferers: !Ref MapReferrers
 
+  # ---------------------------------------------------------------------------
+  # Phase 2.5 reliability: notifier DLQ, ops alarm topic, CloudWatch alarms.
+  # 9 alarms: inside CloudWatch's 10 free standard alarms.
+  # ---------------------------------------------------------------------------
+  NotifyDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub fogmode-${Stage}-notify-dlq
+      MessageRetentionPeriod: 1209600 # 14 days, the maximum
+      SqsManagedSseEnabled: true
+
+  NotifyDLQPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref NotifyDLQ]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: sns.amazonaws.com }
+            Action: sqs:SendMessage
+            Resource: !GetAtt NotifyDLQ.Arn
+            Condition:
+              ArnEquals: { 'aws:SourceArn': !Ref AlertTopic }
+
+  OpsAlarmTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub fogmode-${Stage}-ops-alarms
+
+  OpsAlarmEmail:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlarmEmail
+    Properties:
+      TopicArn: !Ref OpsAlarmTopic
+      Protocol: email
+      Endpoint: !Ref AlarmEmail
+
+  PollerErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub fogmode-${Stage}-poller-errors
+      AlarmDescription: The poller threw (a journey was not evaluated this tick).
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref PollerFunction }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OpsAlarmTopic]
+      OKActions: [!Ref OpsAlarmTopic]
+
+  PlanbErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub fogmode-${Stage}-planb-errors
+      AlarmDescription: A Plan B build failed (the alert went out with an older Plan B or none).
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref PlanbFunction }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OpsAlarmTopic]
+
+  NotifyEmailErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub fogmode-${Stage}-notify-email-errors
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref NotifyEmailFunction }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OpsAlarmTopic]
+
+  NotifyWhatsAppErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub fogmode-${Stage}-notify-whatsapp-errors
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref NotifyWhatsAppFunction }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OpsAlarmTopic]
+
+  JourneysErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub fogmode-${Stage}-journeys-errors
+      AlarmDescription: The journeys API threw (users saw a 5xx).
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref JourneysFunction }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OpsAlarmTopic]
+
+  LambdaThrottlesAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub fogmode-${Stage}-lambda-throttles
+      AlarmDescription: Any Lambda in the account was throttled (concurrency limit).
+      Namespace: AWS/Lambda
+      MetricName: Throttles
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OpsAlarmTopic]
+
+  NotifyDLQAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub fogmode-${Stage}-notify-dlq
+      AlarmDescription: An alert could not be delivered by a notifier; inspect the DLQ and redrive.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{ Name: QueueName, Value: !GetAtt NotifyDLQ.QueueName }]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OpsAlarmTopic]
+
+  # Poller lag: the poller emits PollLagRatio (time since the journey's previous reading / its cadence) as an EMF metric.
+  # 1 = on time; above 2.5 for two periods means ticks are being missed.
+  PollerLagAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub fogmode-${Stage}-poller-lag
+      AlarmDescription: Journeys are being polled much later than their cadence.
+      Namespace: !Sub FogMode/${Stage}
+      MetricName: PollLagRatio
+      Statistic: Maximum
+      Period: 600
+      EvaluationPeriods: 2
+      Threshold: 2.5
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OpsAlarmTopic]
+
+  QuotaWarnMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref PollerLogGroup
+      FilterPattern: '{ $.event = "quota_warn" || $.event = "shared_live_stale" }'
+      MetricTransformations:
+        - MetricNamespace: !Sub FogMode/${Stage}
+          MetricName: QuotaPressure
+          MetricValue: '1'
+          DefaultValue: 0
+
+  QuotaPressureAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub fogmode-${Stage}-quota-pressure
+      AlarmDescription: A provider budget passed 70% or polls are being served older shared readings (Phase 2.2).
+      Namespace: !Sub FogMode/${Stage}
+      MetricName: QuotaPressure
+      Statistic: Sum
+      Period: 900
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OpsAlarmTopic]
+
 Outputs:
   UserPoolId:
     Value: !Ref UserPool
@@ -695,6 +910,11 @@ Outputs:
   TwilioWebhookUrl:
     Description: Paste into Twilio Console > Try out WhatsApp > Inbound > Auto-Reply > Custom
     Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com/twilio/inbound
+  NotifyDLQUrl:
+    Description: Undeliverable alerts. Inspect, fix, then redrive from the SQS console (Phase 2.5)
+    Value: !Ref NotifyDLQ
+  OpsAlarmTopicArn:
+    Value: !Ref OpsAlarmTopic
   MapsApiKeyName:
     Description: Read the browser key with `aws location describe-key --key-name <this> --query Key` into web/.env.local VITE_MAP_API_KEY
     Value: !Ref MapsApiKey

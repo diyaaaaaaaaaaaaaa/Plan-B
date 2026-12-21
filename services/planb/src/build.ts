@@ -52,10 +52,41 @@ export interface BuildDeps {
   replayNotes?(): string[];
   /** Cancelled-trains list for a run start date (provider-cached 1 h). Absent in replay: no lists are recorded. */
   cancellations?(date: string): Promise<CancellationInfo[]>;
+  /**
+   * Phase 2.3: per-corridor cache shared across users. Each candidate's fares, seats and chart (and the interchange's
+   * station board) are kept for CORRIDOR_TTL_SEC, so a repeat Plan B on the same corridor makes no 10/min calls and
+   * waits on no gate. Absent in replay (virtual time, recorded snapshots).
+   */
+  corridor?: CorridorCache;
 }
+
+export interface CorridorCache {
+  get(key: string): Promise<{ v: unknown } | undefined>;
+  set(key: string, value: unknown, ttlSec: number): Promise<void>;
+}
+
+/** Same as the provider cache's availability TTL: seat numbers older than this are not worth reusing. */
+export const CORRIDOR_TTL_SEC = 600;
+
+/** What one Plan B learned about one candidate train on one corridor and date; reused by the next user's Plan B. */
+interface CorridorEntry {
+  fares: Fare[];
+  seats: Availability[];
+  tried: string[];
+  vacant?: VacantBerths | null;
+  /** Warnings from the fetches above (never rate-limit skips: those entries are not stored). */
+  warnings: string[];
+}
+
+export const corridorKey = (from: string, to: string, date: string, trainNo: string) =>
+  `CORRIDOR#${from}#${to}#${date}#${trainNo}`;
+const boardKey = (station: string) => `CORRIDOR#${station}#BOARD`;
 
 /** Plain words for the provider errors people actually see. */
 function say(msg: string): string {
+  // Our own guard (Phase 2.2): the "rate limit" wording also keeps the entry out of the corridor cache.
+  if (/rate window full|daily budget reached|monthly allowance/.test(msg))
+    return 'skipped to stay within our rate limit';
   if (/SEAT_AVAILABILITY_ERROR/.test(msg))
     return 'irctc.dev has no seat answer for this train and date';
   if (/NOT_RECORDED/.test(msg)) return 'not in the recorded snapshots at that time';
@@ -83,6 +114,13 @@ interface Work {
   tried: string[];
   vacant?: VacantBerths | null;
   warnings: string[];
+  /** Filled from the corridor cache: skip every gated call for it. */
+  cached?: boolean;
+  /** w.warnings length before the gated fetches; what follows is stored with the corridor entry. */
+  warnMark?: number;
+  /** Corridor hit: its stored warnings, and how many classes it had already tried. */
+  cacheWarnings?: string[];
+  triedAtLoad?: number;
 }
 
 async function attempt<T>(w: Work, what: string, fn: () => Promise<T>): Promise<T | undefined> {
@@ -167,9 +205,42 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
   // A cancelled train is not an option.
   const live = work.filter((w) => w.live?.runStatus !== 'cancelled' && !onCancelList(w));
 
+  // ---- 2.3 corridor cache: what another Plan B on this corridor fetched in the last few minutes ----
+  const corridor = deps.corridor;
+  const readCache = async <T>(key: string): Promise<T | undefined> => {
+    try {
+      return (await corridor?.get(key))?.v as T | undefined;
+    } catch {
+      return undefined; // a cache problem only costs calls
+    }
+  };
+  await Promise.all(
+    live.map(async (w) => {
+      const e = await readCache<CorridorEntry>(
+        corridorKey(j.interchange, dest, w.c.date, w.c.summary.trainNo),
+      );
+      if (e) {
+        Object.assign(w, {
+          fares: e.fares,
+          seats: e.seats,
+          tried: [...e.tried],
+          vacant: e.vacant,
+          cached: true,
+          cacheWarnings: e.warnings,
+          triedAtLoad: e.tried.length,
+        });
+        w.warnings.push(...e.warnings);
+      }
+      w.warnMark = w.warnings.length;
+    }),
+  );
+
   // ---- irctc.dev 10/min endpoints, in priority order, each gated ----
-  let board: StationBoardEntry[] | undefined;
-  if (await deps.gate.acquire()) {
+  let board = await readCache<StationBoardEntry[]>(boardKey(j.interchange));
+  const boardCached = board !== undefined;
+  if (boardCached) {
+    /* shared */
+  } else if (await deps.gate.acquire()) {
     try {
       board = await deps.data.getStationBoard(j.interchange, { hours: 8 });
     } catch (e) {
@@ -178,6 +249,7 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
   } else global.push('Platform info skipped (rate limit).');
 
   for (const w of live) {
+    if (w.cached) continue;
     if (!(await deps.gate.acquire())) {
       w.warnings.push('Fare not fetched (rate limit).');
       continue;
@@ -190,6 +262,7 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
   const byFare = (w: Work) =>
     [...w.fares].sort((a, b) => a.totalFare - b.totalFare).map((f) => f.class);
   for (const w of live) {
+    if (w.cached) continue;
     const classes = byFare(w);
     if (!classes.length) continue;
     // Cheapest class first; irctc.dev answers SEAT_AVAILABILITY_ERROR for some pairs, so retry once with the next one.
@@ -217,6 +290,7 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
     }
   }
   for (const w of live) {
+    if (w.cached) continue;
     if (w.c.departureMs + w.delayMin * MIN - nowMs > CHART_WINDOW_H * 3_600_000) continue;
     if (!(await deps.gate.acquire())) continue;
     w.vacant = await attempt(w, 'Chart', () =>
@@ -261,6 +335,7 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
       .slice(0, Math.min(EXTRA_CLASSES, 3 - have.size));
     for (const cls of more) {
       if (!(await deps.gate.acquire())) break;
+      w.tried.push(cls); // stored with the corridor entry, so the next Plan B does not ask again
       try {
         w.seats.push(
           ...(await deps.data.getAvailability(w.c.summary.trainNo, j.interchange, dest, w.c.date, [
@@ -271,6 +346,36 @@ export async function buildPlanB(deps: BuildDeps, input: BuildInput): Promise<Pl
         /* that class's chip shows Unknown */
       }
     }
+  }
+
+  // ---- 2.3 store what this build fetched, for the next Plan B on this corridor ----
+  if (corridor) {
+    const writes: Promise<void>[] = [];
+    if (board && !boardCached)
+      writes.push(corridor.set(boardKey(j.interchange), board, CORRIDOR_TTL_SEC));
+    for (const w of live) {
+      const fresh = w.warnings.slice(w.warnMark ?? w.warnings.length);
+      // An entry with a skipped fetch would hide that train's data from the next build: only complete ones are kept.
+      if (fresh.some((x) => /rate limit/.test(x))) continue;
+      // A hit is rewritten only when this build asked for more classes; otherwise its age stays honest.
+      if (w.cached && w.tried.length === w.triedAtLoad) continue;
+      const entry: CorridorEntry = {
+        fares: w.fares,
+        seats: w.seats,
+        tried: w.tried,
+        vacant: w.vacant,
+        warnings: [...(w.cacheWarnings ?? []), ...fresh],
+      };
+      writes.push(
+        corridor.set(
+          corridorKey(j.interchange, dest, w.c.date, w.c.summary.trainNo),
+          entry,
+          CORRIDOR_TTL_SEC,
+        ),
+      );
+    }
+    const failed = (await Promise.allSettled(writes)).filter((r) => r.status === 'rejected').length;
+    if (failed) deps.log({ event: 'corridor_cache_write_failed', failed });
   }
 
   // coach layout: RailRadar (tight budget), only for the three best, failures just omit it

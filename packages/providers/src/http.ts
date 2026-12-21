@@ -22,7 +22,9 @@ export async function getJson(
   opts: HttpOptions,
   critical = false,
 ): Promise<JsonResponse> {
-  await opts.guard?.reserve(provider, critical);
+  // The path (no host, no key) picks the shared rate window.
+  const u = new URL(url);
+  await opts.guard?.reserve(provider, critical, u.pathname + u.search);
   let res: Response;
   try {
     res = await (opts.fetch ?? fetch)(url, {
@@ -45,6 +47,8 @@ export async function getJson(
   } catch {
     body = { _nonJson: text.slice(0, 200) };
   }
+  // Best effort: a failed write must not fail the call that already succeeded at the provider.
+  await opts.guard?.observe(provider, res.headers).catch(() => {});
   if (!res.ok) {
     const b = body as { code?: unknown; message?: unknown; error_name?: unknown };
     throw new ProviderError(

@@ -4,6 +4,7 @@ import {
   type TrainDataProvider,
   parseIrctcTimestamp,
 } from '@fogmode/core';
+import { isLimitRefusal } from '@fogmode/providers';
 import { matchStationName } from './names.js';
 
 export const STALE_MIN = 30; // irctc.dev lastUpdated older than this counts as stale
@@ -17,6 +18,11 @@ export interface LegLive {
   notes: string[];
   /** Train's last report (ms), if the provider gave a parseable one. */
   lastReportedAt: number | null;
+  /**
+   * Our own quota/rate guard held back a fresh call, so the reading is an older shared one or missing (2.2: the journey
+   * says "data may be old" instead of failing).
+   */
+  limited?: boolean;
 }
 
 export interface LiveContext {
@@ -68,10 +74,12 @@ export async function fetchLeg(
 ): Promise<LegLive> {
   const notes: string[] = [];
   let live: LiveStatus | null = null;
+  let refused = false;
   try {
     live = withCodes(await irctc.getLiveStatus(trainNo, startDate), schedule);
   } catch (e) {
-    notes.push(`irctcdev live failed: ${(e as Error).message}`);
+    refused ||= isLimitRefusal(e);
+    notes.push(`${irctc.name} live failed: ${(e as Error).message}`);
   }
   let reason: LegLive['railradarReason'];
   if (!live) reason = 'irctcdev-failed';
@@ -81,9 +89,17 @@ export async function fetchLeg(
     try {
       live = await railradar.getLiveStatus(trainNo, startDate, { critical: true });
     } catch (e) {
-      notes.push(`railradar live failed (${reason}): ${(e as Error).message}`);
+      refused ||= isLimitRefusal(e);
+      notes.push(`${railradar.name} live failed (${reason}): ${(e as Error).message}`);
       reason = undefined; // keep whatever irctc.dev gave
     }
   }
-  return { live, railradarReason: reason, notes, lastReportedAt: live ? lastReportMs(live) : null };
+  if (live?.servedStale) notes.push(`served an older shared reading (${live.servedStale.reason})`);
+  return {
+    live,
+    railradarReason: reason,
+    notes,
+    lastReportedAt: live ? lastReportMs(live) : null,
+    limited: Boolean(live?.servedStale) || (live === null && refused),
+  };
 }

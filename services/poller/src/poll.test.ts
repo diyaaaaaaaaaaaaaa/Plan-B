@@ -1,5 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { IrctcDevProvider, RailRadarProvider } from '@fogmode/providers';
+import {
+  IrctcDevProvider,
+  QuotaExceededError,
+  RailRadarProvider,
+  RateLimitedError,
+} from '@fogmode/providers';
 import type {
   AlertEvent,
   CancellationInfo,
@@ -20,6 +25,7 @@ import {
   startMonitoring,
   thisRunOnly,
   withCurrentReading,
+  pollLagRatio,
   type PollDeps,
   type PollMeta,
   type PollStore,
@@ -759,5 +765,70 @@ describe('recipientsFor / shortTerminated', () => {
       false,
     );
     expect(shortTerminated(null)).toBe(false);
+  });
+});
+
+describe('2.2 data may be old instead of failing', () => {
+  it('an older shared reading served under our limits adds DATA_LIMITED; the poll still completes', async () => {
+    const t = setup({
+      now: '08:00',
+      journey: { ...JOURNEY, currentState: 'SAFE' },
+      irctc: {
+        '12006': live('12006', {
+          delayMinutes: 5,
+          lastReportedAt: iso('07:55'),
+          servedStale: { reason: 'rate', fetchedAt: '2026-12-19T02:20:00Z' },
+        }),
+        '15128': live('15128', { delayMinutes: 0 }),
+      },
+    });
+    const out = await pollJourney(t.deps, 'j1');
+    expect(out.kind).toBe('polled');
+    const r = t.saved[0]!.snapshot.reasons.find((x) => x.code === 'DATA_LIMITED')!;
+    expect(r.text).toBe(
+      'Live data for 12006 may be a few minutes old: we are pacing calls to our train-data provider.',
+    );
+  });
+
+  it('both sources refused and nothing shared: DATA_LIMITED plus the usual no-live-data reason', async () => {
+    const t = setup({
+      now: '08:00',
+      journey: { ...JOURNEY, currentState: 'SAFE' },
+      irctc: {
+        '12006': new RateLimitedError('irctcdev', 'live', 9, 60),
+        '15128': live('15128', { delayMinutes: 0 }),
+      },
+      rr: { '12006': new QuotaExceededError('railradar', 20, 20, true) },
+    });
+    const out = await pollJourney(t.deps, 'j1');
+    expect(out.kind).toBe('polled');
+    const codes = t.saved[0]!.snapshot.reasons.map((x) => x.code);
+    expect(codes).toContain('DATA_LIMITED');
+    expect(codes).toContain('LEG1_NO_LIVE_DATA');
+  });
+
+  it('a real provider failure is not reported as limited', async () => {
+    const t = setup({
+      now: '08:00',
+      journey: { ...JOURNEY, currentState: 'SAFE' },
+      irctc: { '12006': new Error('504'), '15128': live('15128', { delayMinutes: 0 }) },
+      rr: { '12006': new Error('down') },
+    });
+    await pollJourney(t.deps, 'j1');
+    expect(t.saved[0]!.snapshot.reasons.map((x) => x.code)).not.toContain('DATA_LIMITED');
+  });
+});
+
+describe('2.5 poller lag', () => {
+  const origin = T('06:00');
+  it('is the gap since the previous reading over the cadence', () => {
+    expect(pollLagRatio(T('09:05'), iso('09:00'), 5, origin)).toBe(1);
+    expect(pollLagRatio(T('09:15'), iso('09:00'), 5, origin)).toBe(3);
+  });
+  it('is not measured without a previous in-window reading', () => {
+    expect(pollLagRatio(T('09:00'), undefined, 5, origin)).toBeNull();
+    expect(pollLagRatio(T('09:00'), iso('08:00'), undefined, origin)).toBeNull();
+    // the reading taken at creation, long before the polling window opened
+    expect(pollLagRatio(T('09:00'), '2026-12-18T20:00:00+05:30', 30, origin)).toBeNull();
   });
 });

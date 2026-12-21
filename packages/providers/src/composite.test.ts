@@ -1,6 +1,11 @@
 import type { LiveStatus, TrainDataProvider } from '@fogmode/core';
 import { describe, expect, it } from 'vitest';
-import { CompositeProvider } from './composite.js';
+import {
+  CompositeProvider,
+  DEFAULT_PROVIDER_CONFIG,
+  DEFAULT_ROUTES,
+  parseProviderConfig,
+} from './composite.js';
 import {
   AllProvidersFailedError,
   NotSupportedError,
@@ -122,5 +127,38 @@ describe('CompositeProvider', () => {
     expect(s.source).toBe('irctcdev');
     expect(String(logs[0]!.error)).toContain('daily budget');
     expect(QuotaExceededError).toBeDefined();
+  });
+});
+
+describe('parseProviderConfig (2.4 swappable providers)', () => {
+  it('empty means the defaults', () => {
+    expect(parseProviderConfig(undefined)).toBe(DEFAULT_PROVIDER_CONFIG);
+    expect(parseProviderConfig('  ')).toBe(DEFAULT_PROVIDER_CONFIG);
+  });
+
+  it('switching the live source is a config change', () => {
+    const c = parseProviderConfig(
+      JSON.stringify({
+        routes: { getLiveStatus: ['irctcdev'] },
+        liveOrder: ['railradar', 'irctcdev'],
+      }),
+    );
+    expect(c.routes.getLiveStatus).toEqual(['irctcdev']);
+    expect(c.routes.getFare).toEqual(DEFAULT_ROUTES.getFare);
+    expect(c.liveOrder).toEqual(['railradar', 'irctcdev']);
+  });
+
+  it('rejects unknown methods, sources and bad orders', () => {
+    expect(() => parseProviderConfig('{"routes":{"getWeather":["irctcdev"]}}')).toThrow(
+      /unknown method/,
+    );
+    expect(() => parseProviderConfig('{"routes":{"getFare":["acme"]}}')).toThrow(/non-empty list/);
+    expect(() => parseProviderConfig('{"routes":{"getFare":[]}}')).toThrow(/non-empty list/);
+    expect(() => parseProviderConfig('{"liveOrder":["irctcdev","irctcdev"]}')).toThrow(
+      /two different/,
+    );
+    expect(() => parseProviderConfig('{"liveOrder":["replay","irctcdev"]}')).toThrow(
+      /two different/,
+    );
   });
 });

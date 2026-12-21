@@ -72,7 +72,9 @@ export type ReasonCode =
   | 'HELD_PENDING_CONFIRMATION'
   | 'HELD_WHILE_BUFFER_NEGATIVE'
   | 'STATE_FROZEN'
-  | 'ESCALATED_IMMEDIATELY';
+  | 'ESCALATED_IMMEDIATELY'
+  /** Set by the poller (not the engine): a fresh call was held back by our quota/rate guard (Phase 2.2). */
+  | 'DATA_LIMITED';
 
 export interface Reason {
   code: ReasonCode;

@@ -38,6 +38,11 @@ export interface LiveStatus extends Sourced {
   lastReportedAt?: string;
   stops: LiveStop[];
   exceptions: { type: string; message: string }[];
+  /**
+   * Set when this is an older shared reading served because a fresh call was refused by our own quota or rate guard.
+   * Absent on a normal answer.
+   */
+  servedStale?: { reason: 'quota' | 'rate'; fetchedAt: string };
 }
 
 export interface StationBoardEntry extends Sourced {

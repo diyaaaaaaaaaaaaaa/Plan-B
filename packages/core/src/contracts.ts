@@ -386,6 +386,11 @@ export const Keys = {
     GSI1PK: `USER#${sub}`,
     GSI1SK: `JOURNEY#${createdAt}`,
   }),
+  /** Shared live reading of one train run from one source, used by every journey on that train (Phase 2.1). */
+  trainLive: (trainNo: string, startDate: string, source: string): Key => ({
+    PK: `TRAIN#${trainNo}#${startDate}`,
+    SK: `LIVE#${source}`,
+  }),
   /** Prefix of every item of one journey (Query PK = this). */
   journeyPartition: (id: string): string => `JOURNEY#${id}`,
 } as const;

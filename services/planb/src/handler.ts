@@ -3,6 +3,7 @@ import { DynamoDBDocumentClient, GetCommand, PutCommand } from '@aws-sdk/lib-dyn
 import { Keys, type Journey, type PlanB, type RiskSnapshot } from '@fogmode/core';
 import {
   createAwsProviders,
+  DynamoCache,
   ReplayProvider,
   s3RecordingStore,
   s3SnapshotStore,
@@ -18,6 +19,7 @@ const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const providers = createAwsProviders({ ssmPrefix: process.env.SSM_PREFIX!, table });
 const recordings = s3RecordingStore(process.env.BUCKET_NAME!);
 const snapshots = s3SnapshotStore(process.env.BUCKET_NAME!);
+const corridor = new DynamoCache(ddb, table); // 2.3: shared Plan B corridor cache (CORRIDOR#... items, SK V)
 
 const GATE_MAX = 9; // irctc.dev: 10 per minute on availability/fare/board/chart; keep one spare
 const BUDGET_MS = 45_000; // calls that would wait past this are skipped, never block the alert
@@ -65,6 +67,7 @@ export async function handler(event: PlanBEvent): Promise<PlanB> {
       // Cancelled-trains list (1 h cache). Replay has no recorded lists, so it is skipped there.
       ...(!event.replay && {
         cancellations: (d: string) => providers.irctcdev.getCancellations(d),
+        corridor,
       }),
       log: (e) => console.log(JSON.stringify(e)),
     },

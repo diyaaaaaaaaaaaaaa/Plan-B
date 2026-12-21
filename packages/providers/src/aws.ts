@@ -3,10 +3,16 @@ import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import type { TrainDataProvider } from '@fogmode/core';
 import { CachedProvider, DynamoCache } from './cache.js';
-import { CompositeProvider } from './composite.js';
+import {
+  CompositeProvider,
+  parseProviderConfig,
+  type LiveSource,
+  type ProviderConfig,
+} from './composite.js';
 import { IrctcDevProvider } from './irctcdev.js';
 import { DynamoQuotaStore, QuotaGuard } from './quota.js';
 import { RailRadarProvider } from './railradar.js';
+import { DynamoSharedLiveStore, SharedLiveProvider } from './shared-live.js';
 
 export interface AwsProviderOptions {
   /** SSM prefix holding `<prefix>/<provider>/apiKey`, e.g. /fogmode/dev (template parameter SsmPrefix). */
@@ -15,6 +21,8 @@ export interface AwsProviderOptions {
   /** Daily app budgets, separate from the recorder's own caps. Owner-set: RailRadar 20, irctc.dev 600. */
   limits?: { railradar: number; irctcdev: number };
   log?: (entry: Record<string, unknown>) => void;
+  /** Routing (2.4). Default: parsed from env PROVIDER_CONFIG (empty = DEFAULT_PROVIDER_CONFIG). */
+  config?: ProviderConfig;
 }
 
 export const DEFAULT_APP_LIMITS = { railradar: 20, irctcdev: 600 } as const;
@@ -25,6 +33,8 @@ export interface AwsProviders {
   /** The cached, quota-guarded individual providers, for callers with their own routing policy (the poller). */
   railradar: TrainDataProvider;
   irctcdev: TrainDataProvider;
+  /** The poller's live-status order from config: primary first, fallback when it fails, is stale or it is critical. */
+  live: { primary: TrainDataProvider; fallback: TrainDataProvider };
 }
 
 /** The production provider stack: cached per provider, quota-guarded, composed with fallback. */
@@ -58,17 +68,18 @@ export function createAwsProviders(o: AwsProviderOptions): AwsProviders {
     onWarn: (provider, used, limit) => log({ event: 'quota_warn', provider, used, limit }),
   });
   const cache = new DynamoCache(ddb, o.table);
-  const railradar = new CachedProvider(
-    new RailRadarProvider({ apiKey: key('railradar'), guard }),
-    cache,
-  );
-  const irctcdev = new CachedProvider(
-    new IrctcDevProvider({ apiKey: key('irctcdev'), guard }),
-    cache,
-  );
+  // Live status is shared per train run across every journey and Plan B (2.1); everything else is cached per call.
+  const shared = new DynamoSharedLiveStore(ddb, o.table);
+  const stack = (p: TrainDataProvider) =>
+    new SharedLiveProvider(new CachedProvider(p, cache), shared, { log });
+  const railradar = stack(new RailRadarProvider({ apiKey: key('railradar'), guard }));
+  const irctcdev = stack(new IrctcDevProvider({ apiKey: key('irctcdev'), guard }));
+  const byName: Record<LiveSource, TrainDataProvider> = { railradar, irctcdev };
+  const config = o.config ?? parseProviderConfig(process.env.PROVIDER_CONFIG);
   return {
-    composite: new CompositeProvider({ railradar, irctcdev }, undefined, log),
+    composite: new CompositeProvider(byName, config.routes, log),
     railradar,
     irctcdev,
+    live: { primary: byName[config.liveOrder[0]], fallback: byName[config.liveOrder[1]] },
   };
 }

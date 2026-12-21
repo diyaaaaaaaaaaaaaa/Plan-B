@@ -467,3 +467,113 @@ describe('buildPlanB (F2.1-F2.3)', () => {
     expect(p.options).toEqual([]);
   });
 });
+
+describe('2.3 shared corridor cache', () => {
+  const memCache = () => {
+    const m = new Map<string, unknown>();
+    return {
+      m,
+      cache: {
+        get: async (k: string) => (m.has(k) ? { v: structuredClone(m.get(k)) } : undefined),
+        set: async (k: string, v: unknown) => void m.set(k, structuredClone(v)),
+      },
+    };
+  };
+
+  it("a second user's Plan B on the same corridor makes no gated calls and waits on no gate", async () => {
+    const { cache } = memCache();
+    const first = fake({ threeClasses: true });
+    const p1 = await buildPlanB(
+      { ...first.deps, corridor: cache },
+      { journey, snapshot: snapshot(), nowMs: NOW },
+    );
+    expect(first.calls.some((c) => /^(board|fare|avail|vacant)/.test(c))).toBe(true);
+
+    const second = fake({ threeClasses: true });
+    let acquired = 0;
+    const p2 = await buildPlanB(
+      {
+        ...second.deps,
+        corridor: cache,
+        gate: { acquire: async () => (acquired++, true) },
+      },
+      { journey: { ...journey, id: 'j2' }, snapshot: snapshot(), nowMs: NOW + 60_000 },
+    );
+    expect(second.calls.filter((c) => /^(board|fare|avail|vacant)/.test(c))).toEqual([]);
+    expect(acquired).toBe(0);
+    expect(p2.options.map((o) => [o.trainNo, o.seats, o.fares, o.platform?.number])).toEqual(
+      p1.options.map((o) => [o.trainNo, o.seats, o.fares, o.platform?.number]),
+    );
+  });
+
+  it('entries with a rate-limit skip are not stored, so the next build fetches them', async () => {
+    const { cache, m } = memCache();
+    const f = fake({ gateAllows: 2 }); // board + one fare, the rest skipped
+    await buildPlanB({ ...f.deps, corridor: cache }, { journey, snapshot: snapshot(), nowMs: NOW });
+    const stored = [...m.keys()].filter((k) => k.startsWith('CORRIDOR#NDLS#LKO#'));
+    expect(stored.length).toBeLessThan(3);
+    const again = fake();
+    await buildPlanB(
+      { ...again.deps, corridor: cache },
+      { journey, snapshot: snapshot(), nowMs: NOW },
+    );
+    expect(again.calls.filter((c) => c.startsWith('fare:')).length).toBeGreaterThan(0);
+  });
+
+  it('warnings stored with an entry come back with it', async () => {
+    const { cache } = memCache();
+    const f = fake({ failFares: true });
+    await buildPlanB({ ...f.deps, corridor: cache }, { journey, snapshot: snapshot(), nowMs: NOW });
+    const again = fake({ failFares: true });
+    const p = await buildPlanB(
+      { ...again.deps, corridor: cache },
+      { journey, snapshot: snapshot(), nowMs: NOW },
+    );
+    expect(again.calls.filter((c) => c.startsWith('fare:'))).toEqual([]);
+    expect(p.options[0]!.warnings.some((w) => /Fare unavailable/.test(w))).toBe(true);
+  });
+
+  it('a broken cache only costs calls', async () => {
+    const f = fake();
+    const p = await buildPlanB(
+      {
+        ...f.deps,
+        corridor: {
+          get: async () => {
+            throw new Error('ddb down');
+          },
+          set: async () => {
+            throw new Error('ddb down');
+          },
+        },
+      },
+      { journey, snapshot: snapshot(), nowMs: NOW },
+    );
+    expect(p.options).toHaveLength(3);
+  });
+});
+
+describe('2.2 guard refusals inside a Plan B', () => {
+  it('a refused fare reads as a rate-limit skip and is not cached', async () => {
+    const m = new Map<string, unknown>();
+    const f = fake();
+    const data = {
+      ...f.deps.data,
+      getFare: async () => {
+        throw new Error('irctcdev rate window full (live: 9 per 60 s)');
+      },
+    } as unknown as TrainDataProvider;
+    const p = await buildPlanB(
+      {
+        ...f.deps,
+        data,
+        corridor: { get: async () => undefined, set: async (k, v) => void m.set(k, v) },
+      },
+      { journey, snapshot: snapshot(), nowMs: NOW },
+    );
+    expect(p.options[0]!.warnings).toContain(
+      'Fare unavailable (skipped to stay within our rate limit)',
+    );
+    expect([...m.keys()].filter((k) => k.includes('#LKO#'))).toEqual([]);
+  });
+});
