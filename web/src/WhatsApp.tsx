@@ -177,6 +177,7 @@ function FamilyForm({
   reload: () => Promise<void>;
 }) {
   const [f, setF] = useState(initial);
+  const [agreed, setAgreed] = useState(Boolean(initial.name));
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
     setF({ ...f, [k]: e.target.value });
   const submit = (e: FormEvent) => {
@@ -197,7 +198,12 @@ function FamilyForm({
         Email
         <input value={f.email} onChange={set('email')} type="email" />
       </label>
-      <button disabled={busy}>Save family contact</button>
+      <label className="check">
+        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />{' '}
+        {f.name.trim() || 'This person'} knows Fog Mode will message them about my journeys and
+        agreed. Their details are used only for my alerts and are deleted with my account.
+      </label>
+      <button disabled={busy || !agreed}>Save family contact</button>
     </form>
   );
 }

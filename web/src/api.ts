@@ -5,6 +5,8 @@ export interface Profile {
   phone: string;
   emailAlerts: boolean;
   whatsappAlerts: boolean;
+  /** Absent on profiles made before web push = on. */
+  pushAlerts?: boolean;
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -20,8 +22,22 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 export const getProfile = () => call<Profile>('GET', '/profile');
-export const saveProfile = (p: Pick<Profile, 'emailAlerts' | 'whatsappAlerts'>) =>
-  call<Profile>('PUT', '/profile', p);
+export const saveProfile = (
+  p: Pick<Profile, 'emailAlerts' | 'whatsappAlerts'> & Pick<Partial<Profile>, 'pushAlerts'>,
+) => call<Profile>('PUT', '/profile', p);
+
+// 1.5 web push
+export const getPushKey = () => call<{ publicKey: string }>('GET', '/push/key');
+export const subscribePush = (s: PushSubscriptionJSON) =>
+  call<{ ok: true }>('POST', '/push/subscribe', s);
+export const unsubscribePush = (endpoint: string) =>
+  call<{ ok: true }>('DELETE', '/push/subscribe', { endpoint });
+
+// 1.7 delete my account
+export const deleteMe = () =>
+  call<{ deleted: { journeys: number; items: number; voiceNotes: number } }>('DELETE', '/me', {
+    confirm: 'DELETE',
+  });
 
 export interface Channel {
   consentAt?: string;

@@ -26,6 +26,8 @@ export type ReplaySpeed = 1 | 10 | 60;
 export const REPLAY_SPEEDS: readonly ReplaySpeed[] = [1, 10, 60];
 export type Channel = 'whatsapp' | 'email';
 export const CHANNELS: readonly Channel[] = ['whatsapp', 'email'];
+/** Channels a NOTIFY# record can be for. Push (1.5) is traveller-only and needs no opt-in code, so it is not a Channel. */
+export type NotifyChannel = Channel | 'push';
 export type OptInStatus = 'not-requested' | 'pending' | 'verified' | 'opted-out';
 export const DEFAULT_MIN_TRANSFER_MIN = 30;
 
@@ -239,13 +241,15 @@ export type SkipReason =
   | 'not_opted_in'
   | 'channel_disabled'
   | 'no_address'
-  | 'rate_limited';
+  | 'rate_limited'
+  /** Push: the traveller has no browser subscribed. */
+  | 'no_subscription';
 
 /** One NOTIFY# item per attempted send. A skipped WhatsApp alert must be followed by an email. */
 export interface NotifyRecord {
   journeyId: string;
   alertId: string;
-  channel: Channel;
+  channel: NotifyChannel;
   recipientRole: 'traveller' | 'family';
   status: NotifyStatus;
   skipReason?: SkipReason;
@@ -376,7 +380,7 @@ export const Keys = {
   reading: (id: string, at: IsoTime): Key => ({ PK: `JOURNEY#${id}`, SK: `READING#${at}` }),
   state: (id: string, at: IsoTime): Key => ({ PK: `JOURNEY#${id}`, SK: `STATE#${at}` }),
   planB: (id: string, at: IsoTime): Key => ({ PK: `JOURNEY#${id}`, SK: `PLANB#${at}` }),
-  notify: (id: string, at: IsoTime, channel: Channel, role: 'traveller' | 'family'): Key => ({
+  notify: (id: string, at: IsoTime, channel: NotifyChannel, role: 'traveller' | 'family'): Key => ({
     PK: `JOURNEY#${id}`,
     SK: `NOTIFY#${at}#${channel}#${role}`,
   }),
@@ -391,11 +395,16 @@ export const Keys = {
     PK: `TRAIN#${trainNo}#${startDate}`,
     SK: `LIVE#${source}`,
   }),
+  /** One browser's web-push subscription (1.5); id = hash of the endpoint. */
+  pushSubscription: (sub: string, id: string): Key => ({ PK: `USER#${sub}`, SK: `PUSH#${id}` }),
   /** Prefix of every item of one journey (Query PK = this). */
   journeyPartition: (id: string): string => `JOURNEY#${id}`,
 } as const;
 
 /** SK prefixes for begins_with queries within a journey partition. */
+/** SK prefix of a user's web-push subscriptions in the USER#<sub> partition. */
+export const PUSH_SK_PREFIX = 'PUSH#';
+
 export const SkPrefix = {
   reading: 'READING#',
   state: 'STATE#',

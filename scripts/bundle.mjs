@@ -19,6 +19,7 @@ const FUNCTIONS = [
   { name: 'twilio-inbound', entry: 'services/twilio-inbound/src/handler.ts' },
   { name: 'notify-email', entry: 'services/notify-email/src/handler.ts' },
   { name: 'notify-whatsapp', entry: 'services/notify-whatsapp/src/handler.ts' },
+  { name: 'notify-push', entry: 'services/notify-push/src/handler.ts' },
   { name: 'email-optout', entry: 'services/email-optout/src/handler.ts' },
   { name: 'voice-notes', entry: 'services/voice-notes/src/handler.ts' },
 ];

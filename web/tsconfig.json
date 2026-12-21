@@ -10,7 +10,10 @@
     "skipLibCheck": true,
     "noEmit": true,
     "resolveJsonModule": true,
-    "types": ["vite/client"]
+    "types": ["vite/client", "node"],
+    "paths": {
+      "@fogmode/core": ["../packages/core/src/index.ts"]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }

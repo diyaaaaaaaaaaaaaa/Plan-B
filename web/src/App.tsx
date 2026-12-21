@@ -5,6 +5,8 @@ import { WhatsAppPanels } from './WhatsApp';
 import { JourneyApp } from './journey/JourneyApp';
 import { useHash } from './journey/useHash';
 import { Mascot } from './Mascot';
+import { DeleteAccount, PushPanel } from './Account';
+import { LegalFooter, Privacy, Terms } from './Legal';
 import {
   confirmSignup,
   currentUserEmail,
@@ -32,8 +34,7 @@ function Shell({ children }: { children: ReactNode }) {
       </header>
       <main>{children}</main>
       <footer>
-        Train data comes from independent third-party services (irctc.dev, RailRadar), not official
-        Indian Railways data.
+        <LegalFooter />
       </footer>
     </div>
   );
@@ -60,14 +61,29 @@ export function App() {
   const [view, setView] = useState<View>('loading');
   const [email, setEmail] = useState('');
   const hash = useHash();
+  const page = window.location.pathname.replace(/\/+$/, '');
 
   useEffect(() => {
+    if (page === '/privacy' || page === '/terms') return; // public pages: no sign-in check
     currentUserEmail().then((e) => {
       if (e) setEmail(e);
       setView(e ? 'profile' : 'login');
     });
   }, []);
 
+  // 1.6: public legal pages (Vercel rewrites every path to the app).
+  if (page === '/privacy')
+    return (
+      <Shell>
+        <Privacy />
+      </Shell>
+    );
+  if (page === '/terms')
+    return (
+      <Shell>
+        <Terms />
+      </Shell>
+    );
   if (view === 'loading') return <Shell>Loading…</Shell>;
   if (view === 'profile' && hash.startsWith('#/journeys'))
     return <JourneyApp onLogout={() => logout().then(() => setView('login'))} />;
@@ -83,7 +99,11 @@ export function App() {
         </p>
       )}
       {view === 'profile' && (
-        <ProfilePage email={email} onLogout={() => logout().then(() => setView('login'))} />
+        <ProfilePage
+          email={email}
+          onLogout={() => logout().then(() => setView('login'))}
+          onDeleted={() => logout().then(() => setView('login'))}
+        />
       )}
     </Shell>
   );
@@ -119,6 +139,10 @@ function Login({
         />
       </label>
       <button disabled={busy}>Email me a code</button>
+      <p className="muted small">
+        By continuing you agree to the <a href="/terms">Terms</a> and{' '}
+        <a href="/privacy">Privacy policy</a>.
+      </p>
       {error && (
         <p role="alert" className="error">
           {error}
@@ -185,6 +209,10 @@ function SignUp({ setEmail, go }: { setEmail: (e: string) => void; go: (v: View)
         </small>
       </label>
       <button disabled={busy}>Continue</button>
+      <p className="muted small">
+        By creating an account you agree to the <a href="/terms">Terms</a> and{' '}
+        <a href="/privacy">Privacy policy</a>.
+      </p>
       {error && (
         <p role="alert" className="error">
           {error}
@@ -284,7 +312,15 @@ function Otp({ email, go }: { email: string; go: (v: View) => void }) {
   );
 }
 
-function ProfilePage({ email, onLogout }: { email: string; onLogout: () => void }) {
+function ProfilePage({
+  email,
+  onLogout,
+  onDeleted,
+}: {
+  email: string;
+  onLogout: () => void;
+  onDeleted: () => void;
+}) {
   const { busy, error, run } = useAction();
   const [p, setP] = useState<Profile | null>(null);
   const [saved, setSaved] = useState(false);
@@ -335,7 +371,9 @@ function ProfilePage({ email, onLogout }: { email: string; onLogout: () => void 
             Save
           </button>
           {saved && <p role="status">Saved.</p>}
+          <PushPanel />
           <WhatsAppPanels />
+          <DeleteAccount onDeleted={onDeleted} />
         </>
       )}
       {error && (

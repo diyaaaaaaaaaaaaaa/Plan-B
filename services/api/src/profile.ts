@@ -4,6 +4,8 @@ export interface Profile {
   emailAlerts: boolean;
   /** Preference only; WhatsApp consent/verification arrives in F1.2. */
   whatsappAlerts: boolean;
+  /** Web push to this user's subscribed browsers (1.5). Absent on older profiles = on. */
+  pushAlerts?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -20,14 +22,15 @@ export function defaultProfile(claims: Claims, nowIso: string): Profile {
     phone: claims.phone_number ?? '',
     emailAlerts: true,
     whatsappAlerts: false,
+    pushAlerts: true,
     createdAt: nowIso,
     updatedAt: nowIso,
   };
 }
 
-export type ProfileUpdate = Partial<Pick<Profile, 'emailAlerts' | 'whatsappAlerts'>>;
+export type ProfileUpdate = Partial<Pick<Profile, 'emailAlerts' | 'whatsappAlerts' | 'pushAlerts'>>;
 
-/** Only the two channel preferences are editable; anything else is rejected, not ignored. */
+/** Only the channel preferences are editable; anything else is rejected, not ignored. */
 export function parseProfileUpdate(
   body: unknown,
 ): { ok: true; value: ProfileUpdate } | { ok: false; error: string } {
@@ -35,7 +38,7 @@ export function parseProfileUpdate(
     return { ok: false, error: 'Body must be a JSON object' };
   const value: ProfileUpdate = {};
   for (const [k, v] of Object.entries(body)) {
-    if (k !== 'emailAlerts' && k !== 'whatsappAlerts')
+    if (k !== 'emailAlerts' && k !== 'whatsappAlerts' && k !== 'pushAlerts')
       return { ok: false, error: `Unknown field: ${k}` };
     if (typeof v !== 'boolean') return { ok: false, error: `${k} must be true or false` };
     value[k] = v;

@@ -1,10 +1,11 @@
 import type { RouteResponse } from '@fogmode/core';
 
-export const MAP_REGION = 'ap-south-1';
-
-/** Amazon Location Maps (v2) style descriptor for MapLibre; the API key is browser-side by design. */
-export function styleUrl(apiKey: string, style = 'Standard', region = MAP_REGION): string {
-  return `https://maps.geo.${region}.amazonaws.com/v2/styles/${style}/descriptor?key=${encodeURIComponent(apiKey)}`;
+/**
+ * OpenFreeMap vector style for MapLibre (Phase 1.3): free, no API key, no usage limits; OpenStreetMap data.
+ * Styles: liberty, bright, positron.
+ */
+export function styleUrl(style: 'liberty' | 'bright' | 'positron' = 'liberty'): string {
+  return `https://tiles.openfreemap.org/styles/${style}`;
 }
 
 /** [[west, south], [east, north]] around a line, or null for an empty line. */

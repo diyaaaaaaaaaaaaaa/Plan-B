@@ -1201,3 +1201,32 @@ button.cta {
     font-size: 1rem;
   }
 }
+
+/* 1.6 legal pages, 1.7 delete account */
+.legal h3 {
+  margin: 1.25rem 0 0.4rem;
+  font-size: 1rem;
+}
+.legal ul {
+  padding-left: 1.2rem;
+}
+.legal li {
+  margin: 0.3rem 0;
+}
+.legal-links a {
+  white-space: nowrap;
+}
+fieldset.danger {
+  border-color: #fca5a5;
+}
+.danger-link {
+  color: #b91c1c;
+}
+.danger-btn {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #fff;
+}
+.danger-btn:disabled {
+  opacity: 0.5;
+}

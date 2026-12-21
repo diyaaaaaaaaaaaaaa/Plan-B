@@ -8,6 +8,7 @@ export function NewJourney() {
   const [v, setV] = useState<FormValues>(DEMO);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [famConsent, setFamConsent] = useState(false);
   const set = <K extends keyof FormValues>(k: K, val: FormValues[K]) =>
     setV((c) => ({ ...c, [k]: val }));
   const text = (k: keyof FormValues, props: Record<string, unknown> = {}) => ({
@@ -20,6 +21,9 @@ export function NewJourney() {
     e.preventDefault();
     const b = buildRequest(v);
     if (!b.ok) return setError(b.error);
+    // 1.6: a family contact's number or email is someone else's personal data.
+    if ((v.famPhone.trim() || v.famEmail.trim()) && !famConsent)
+      return setError('Please confirm your family contact agreed to get your alerts.');
     setBusy(true);
     setError('');
     try {
@@ -135,6 +139,17 @@ export function NewJourney() {
             Email
             <input type="email" inputMode="email" {...text('famEmail')} />
           </label>
+          {(v.famPhone.trim() || v.famEmail.trim()) && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={famConsent}
+                onChange={(e) => setFamConsent(e.target.checked)}
+              />{' '}
+              {v.famName.trim() || 'My family contact'} knows Fog Mode will message them about this
+              journey and agreed. They can stop at any time.
+            </label>
+          )}
         </fieldset>
 
         <details>

@@ -60,7 +60,8 @@ const deps: PollDeps = {
   removeSchedule: (id) => scheduler.remove(id),
   now: () => Date.now(),
   newId: () => randomUUID(),
-  journeyUrl: (id) => `${process.env.WEB_BASE_URL ?? 'http://localhost:5173'}/journeys/${id}`,
+  // The web app routes by hash (#/journeys/<id>).
+  journeyUrl: (id) => `${process.env.WEB_BASE_URL ?? 'http://localhost:5173'}/#/journeys/${id}`,
   log: (e) => console.log(JSON.stringify(withLagMetric(e))),
 };
 

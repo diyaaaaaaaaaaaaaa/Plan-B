@@ -10,4 +10,5 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   { files: ['scripts/**/*.mjs'], languageOptions: { globals: globals.node } },
   { files: ['web/**/*.{ts,tsx}'], languageOptions: { globals: globals.browser } },
+  { files: ['web/public/sw.js'], languageOptions: { globals: globals.serviceworker } },
 );

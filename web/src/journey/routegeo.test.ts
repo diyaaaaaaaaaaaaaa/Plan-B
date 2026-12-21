@@ -3,10 +3,9 @@ import type { RouteResponse } from '@fogmode/core';
 import { lineBounds, routePins, styleUrl } from './routegeo';
 
 describe('route map helpers', () => {
-  it('builds the Amazon Location style URL for Mumbai', () => {
-    expect(styleUrl('v1.public.abc')).toBe(
-      'https://maps.geo.ap-south-1.amazonaws.com/v2/styles/Standard/descriptor?key=v1.public.abc',
-    );
+  it('uses the keyless OpenFreeMap style', () => {
+    expect(styleUrl()).toBe('https://tiles.openfreemap.org/styles/liberty');
+    expect(styleUrl('positron')).toBe('https://tiles.openfreemap.org/styles/positron');
   });
   it('fits the whole line', () => {
     expect(

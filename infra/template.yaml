@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Fog Mode - F0.2 skeleton (table, bucket, hello API, budget alert)
+Description: Fog Mode backend (dev, dev2 and prod stacks)
 
 Parameters:
   Stage:
@@ -34,7 +34,12 @@ Parameters:
   CorsOrigins:
     Type: CommaDelimitedList
     Default: http://localhost:5173
-    Description: Web origins allowed by the API (add the Amplify URL later)
+    Description: Web origins allowed by the API, e.g. https://fogmode.vercel.app,http://localhost:5173
+  WebBaseUrl:
+    Type: String
+    Default: http://localhost:5173
+    AllowedPattern: '^https?://[^/]+$'
+    Description: Public web app origin (no trailing slash); used for links in alerts, e.g. https://fogmode.vercel.app
 
   # --- Track B parameters ---
   TwilioSender:
@@ -56,11 +61,6 @@ Parameters:
     Type: String
     Default: ''
     Description: Twilio Content template SID (HX...) used in template mode; empty means WhatsApp alerts fall back to email
-
-  MapReferrers:
-    Type: CommaDelimitedList
-    Default: http://localhost:5173/*
-    Description: Web origins allowed to use the Amazon Location map key (add the Amplify URL later)
 
   # --- Phase 2 parameters ---
   ProviderConfig:
@@ -93,6 +93,11 @@ Globals:
         TABLE_NAME: !Ref Table
         BUCKET_NAME: !Ref Bucket
         PROVIDER_CONFIG: !Ref ProviderConfig
+        WEB_BASE_URL: !Ref WebBaseUrl
+    # 0.2: cost allocation tag (activate `app` under Billing > Cost allocation tags to filter costs by it)
+    Tags:
+      app: fogmode
+      stage: !Ref Stage
 
 Resources:
   Table:
@@ -209,8 +214,33 @@ Resources:
     Properties:
       CodeUri: ../.build/api/
       Handler: handler.handler
+      Timeout: 60 # DELETE /me walks every journey of the user
+      Environment:
+        Variables:
+          USER_POOL_ID: !Ref UserPool
+          SCHEDULE_GROUP: !Ref PollScheduleGroup
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - Statement:
+            # 1.5: the public VAPID key
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/vapid/publicKey
+            # 1.7 delete my account: polling schedules, voice notes, the Cognito user
+            - Effect: Allow
+              Action: scheduler:DeleteSchedule
+              Resource: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/${PollScheduleGroup}/*
+            - Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt Bucket.Arn
+              Condition:
+                StringLike: { 's3:prefix': ['voice/*'] }
+            - Effect: Allow
+              Action: s3:DeleteObject
+              Resource: !Sub ${Bucket.Arn}/voice/*
+            - Effect: Allow
+              Action: cognito-idp:AdminDeleteUser
+              Resource: !GetAtt UserPool.Arn
       Events:
         GetProfile:
           Type: HttpApi
@@ -218,6 +248,18 @@ Resources:
         PutProfile:
           Type: HttpApi
           Properties: { ApiId: !Ref Api, Path: /profile, Method: PUT }
+        GetPushKey:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /push/key, Method: GET }
+        PushSubscribe:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /push/subscribe, Method: POST }
+        PushUnsubscribe:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /push/subscribe, Method: DELETE }
+        DeleteMe:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /me, Method: DELETE }
 
   ApiLogGroup:
     Type: AWS::Logs::LogGroup
@@ -330,7 +372,6 @@ Resources:
           SCHEDULE_GROUP: !Ref PollScheduleGroup
           SCHEDULER_ROLE_ARN: !GetAtt PollSchedulerRole.Arn
           POLLER_ARN: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fogmode-${Stage}-poller
-          WEB_BASE_URL: http://localhost:5173
           PLANB_NAME: !Sub fogmode-${Stage}-planb
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Table }
@@ -456,28 +497,43 @@ Resources:
       LogGroupName: !Sub /aws/lambda/${RecorderFunction}
       RetentionInDays: 14
 
+  # 0.2: one account-wide budget with alerts at $5, $20 and $50 actual spend (plus a forecast warning at $50).
   CostBudget:
     Type: AWS::Budgets::Budget
     Condition: MakeBudget
     Properties:
       Budget:
-        BudgetName: fogmode-monthly-10usd
+        BudgetName: fogmode-monthly
         BudgetType: COST
         TimeUnit: MONTHLY
-        BudgetLimit: { Amount: 10, Unit: USD }
+        BudgetLimit: { Amount: 50, Unit: USD }
       NotificationsWithSubscribers:
         - Notification:
             NotificationType: ACTUAL
             ComparisonOperator: GREATER_THAN
-            Threshold: 80
-            ThresholdType: PERCENTAGE
+            Threshold: 5
+            ThresholdType: ABSOLUTE_VALUE
+          Subscribers:
+            - { SubscriptionType: EMAIL, Address: !Ref BudgetEmail }
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 20
+            ThresholdType: ABSOLUTE_VALUE
+          Subscribers:
+            - { SubscriptionType: EMAIL, Address: !Ref BudgetEmail }
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 50
+            ThresholdType: ABSOLUTE_VALUE
           Subscribers:
             - { SubscriptionType: EMAIL, Address: !Ref BudgetEmail }
         - Notification:
             NotificationType: FORECASTED
             ComparisonOperator: GREATER_THAN
-            Threshold: 100
-            ThresholdType: PERCENTAGE
+            Threshold: 50
+            ThresholdType: ABSOLUTE_VALUE
           Subscribers:
             - { SubscriptionType: EMAIL, Address: !Ref BudgetEmail }
 
@@ -643,6 +699,34 @@ Resources:
       LogGroupName: !Sub /aws/lambda/${NotifyWhatsAppFunction}
       RetentionInDays: 14
 
+  # 1.5: web push to the traveller's subscribed browsers (free). VAPID keys in SSM <prefix>/vapid/*.
+  NotifyPushFunction:
+    Type: AWS::Serverless::Function
+    # Bundled by `npm run bundle` (workspace imports); no BuildMethod.
+    Properties:
+      CodeUri: ../.build/notify-push/
+      Handler: handler.handler
+      Timeout: 30
+      DeadLetterQueue: { Type: SQS, TargetArn: !GetAtt NotifyDLQ.Arn }
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameters
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/vapid/*
+      Events:
+        Alert:
+          Type: SNS
+          Properties:
+            Topic: !Ref AlertTopic
+            RedrivePolicy: { deadLetterTargetArn: !GetAtt NotifyDLQ.Arn }
+
+  NotifyPushLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${NotifyPushFunction}
+      RetentionInDays: 14
+
   EmailOptOutFunction:
     Type: AWS::Serverless::Function
     # Bundled by `npm run bundle` (workspace imports); no BuildMethod.
@@ -687,18 +771,6 @@ Resources:
     Properties:
       LogGroupName: !Sub /aws/lambda/${VoiceNotesFunction}
       RetentionInDays: 14
-
-  # Route map (B6): Amazon Location Maps API key. Browser-side by design, locked to MapReferrers.
-  MapsApiKey:
-    Type: AWS::Location::APIKey
-    Properties:
-      KeyName: !Sub fogmode-${Stage}-maps
-      Description: Fog Mode web route map tiles
-      NoExpiry: true
-      Restrictions:
-        AllowActions: ['geo-maps:*']
-        AllowResources: [!Sub 'arn:${AWS::Partition}:geo-maps:${AWS::Region}::provider/default']
-        AllowReferers: !Ref MapReferrers
 
   # ---------------------------------------------------------------------------
   # Phase 2.5 reliability: notifier DLQ, ops alarm topic, CloudWatch alarms.
@@ -915,6 +987,3 @@ Outputs:
     Value: !Ref NotifyDLQ
   OpsAlarmTopicArn:
     Value: !Ref OpsAlarmTopic
-  MapsApiKeyName:
-    Description: Read the browser key with `aws location describe-key --key-name <this> --query Key` into web/.env.local VITE_MAP_API_KEY
-    Value: !Ref MapsApiKey

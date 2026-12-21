@@ -3,17 +3,15 @@ import type { RouteResponse } from '@fogmode/core';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { lineBounds, routePins, styleUrl } from './routegeo';
 
-/** MapLibre map of one train's route on Amazon Location tiles. Loaded only when opened. */
+/** MapLibre map of one train's route on OpenFreeMap tiles (no key). Loaded only when opened. */
 export function RouteMap({
   route,
   boardAt,
   alightAt,
-  apiKey,
 }: {
   route: RouteResponse;
   boardAt: string;
   alightAt: string;
-  apiKey: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [error, setError] = useState('');
@@ -33,7 +31,7 @@ export function RouteMap({
       if (gone || !box.current) return;
       map = new maplibre.Map({
         container: box.current,
-        style: styleUrl(apiKey),
+        style: styleUrl(),
         bounds,
         fitBoundsOptions: { padding: 32 },
         attributionControl: { compact: true },
@@ -64,7 +62,7 @@ export function RouteMap({
       gone = true;
       map?.remove();
     };
-  }, [route, boardAt, alightAt, apiKey]);
+  }, [route, boardAt, alightAt]);
 
   if (!route.geometry)
     return <p className="muted small">No route shape available for {route.trainNo}.</p>;
@@ -82,7 +80,8 @@ export function RouteMap({
         </p>
       )}
       <p className="muted small">
-        Route shape from RailRadar. Map © Amazon Location Service and its data providers.
+        Route shape from RailRadar. Map: OpenFreeMap, © OpenMapTiles, data © OpenStreetMap
+        contributors.
       </p>
     </div>
   );

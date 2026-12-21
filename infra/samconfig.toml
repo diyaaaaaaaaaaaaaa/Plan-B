@@ -13,6 +13,7 @@ capabilities = "CAPABILITY_IAM"
 resolve_s3 = true
 confirm_changeset = true
 parameter_overrides = "Stage=dev SsmPrefix=/fogmode/dev CreateBudget=true RecorderEnabled=true"
+tags = "app=fogmode stage=dev"
 # BudgetEmail is passed on the command line so no personal email is committed.
 
 [dev2.global.parameters]
@@ -31,6 +32,7 @@ confirm_changeset = true
 # Teammate stack: same account, reuses dev keys, no second budget, recorder off
 # so the RailRadar monthly quota is not spent twice.
 parameter_overrides = "Stage=dev2 SsmPrefix=/fogmode/dev CreateBudget=false RecorderEnabled=false"
+tags = "app=fogmode stage=dev2"
 
 [prod.global.parameters]
 stack_name = "fogmode-prod"
@@ -44,4 +46,9 @@ region = "ap-south-1"
 capabilities = "CAPABILITY_IAM"
 resolve_s3 = true
 confirm_changeset = true
-parameter_overrides = "Stage=prod SsmPrefix=/fogmode/prod CreateBudget=false"
+# Own table, bucket, alert topic, Cognito pool and SSM keys (/fogmode/prod). The recorder stays off so prod's
+# irctc.dev / RailRadar limits are spent only on real journeys. The budget is account-wide and lives in the dev stack.
+# Pass the personal values on the command line (never committed):
+#   sam deploy --config-env prod --parameter-overrides <the line below> SesSenderEmail=... AlarmEmail=...
+parameter_overrides = "Stage=prod SsmPrefix=/fogmode/prod CreateBudget=false RecorderEnabled=false CorsOrigins=https://fogmode.vercel.app WebBaseUrl=https://fogmode.vercel.app"
+tags = "app=fogmode stage=prod"

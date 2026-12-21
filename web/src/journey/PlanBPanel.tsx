@@ -19,7 +19,6 @@ import { SourceAge } from './SourceAge';
 
 // MapLibre is only downloaded when someone opens a map.
 const RouteMap = lazy(() => import('./RouteMap').then((m) => ({ default: m.RouteMap })));
-const MAP_KEY = import.meta.env.VITE_MAP_API_KEY as string | undefined;
 export type RouteLoader = (trainNo: string) => Promise<RouteResponse>;
 
 function MapToggle({ o, load }: { o: PlanBOption; load: RouteLoader }) {
@@ -43,15 +42,13 @@ function MapToggle({ o, load }: { o: PlanBOption; load: RouteLoader }) {
         {open ? 'Hide route map' : 'Show route on map'}
       </button>
       {open &&
-        (!MAP_KEY ? (
-          <p className="muted small">The map is not set up here (no map key).</p>
-        ) : error ? (
+        (error ? (
           <p className="error small">Could not load the route: {error}</p>
         ) : !route ? (
           <p className="muted small">Loading route…</p>
         ) : (
           <Suspense fallback={<p className="muted small">Loading map…</p>}>
-            <RouteMap route={route} boardAt={o.boardAt} alightAt={o.alightAt} apiKey={MAP_KEY} />
+            <RouteMap route={route} boardAt={o.boardAt} alightAt={o.alightAt} />
           </Suspense>
         ))}
     </div>

@@ -5,6 +5,7 @@ import { useHash } from './useHash';
 import './journey.css';
 import '../theme.css';
 import { Mascot } from '../Mascot';
+import { LegalFooter } from '../Legal';
 
 export function JourneyApp({ onLogout }: { onLogout: () => void }) {
   const hash = useHash();
@@ -38,8 +39,7 @@ export function JourneyApp({ onLogout }: { onLogout: () => void }) {
         {path !== '' && path !== 'new' && <JourneyDetail key={path} id={path.split('/')[0]!} />}
       </main>
       <footer className="jfoot">
-        Train data comes from independent third-party services (irctc.dev, RailRadar), not official
-        Indian Railways data. Times are expected, not guaranteed.
+        <LegalFooter /> Times are expected, not guaranteed.
       </footer>
       <nav className="tabbar" aria-label="App">
         <a href="#/journeys" className={tab !== 'new' ? 'on' : ''}>

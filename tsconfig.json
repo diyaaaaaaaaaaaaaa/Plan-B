@@ -45,6 +45,9 @@
     },
     {
       "path": "services/voice-notes"
+    },
+    {
+      "path": "services/notify-push"
     }
   ]
 }
