@@ -1,11 +1,30 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { REPLAY_SPEEDS } from '@fogmode/core';
 import { createJourney } from './api';
 import { buildRequest, DEMO, type FormValues } from './request';
 import { Mascot } from '../Mascot';
+import { clearDraft, readDraft } from '../site/router';
+
+/** Start from a trip typed on the landing page, if there is one. */
+function initialValues(): FormValues {
+  const d = readDraft();
+  if (!d) return DEMO;
+  return {
+    ...DEMO,
+    leg1Train: d.train1,
+    leg1From: d.from,
+    leg1To: d.via,
+    leg1Date: d.date,
+    leg2Train: d.train2,
+    leg2From: d.via,
+    leg2To: d.to,
+    leg2Date: d.date,
+  };
+}
 
 export function NewJourney() {
-  const [v, setV] = useState<FormValues>(DEMO);
+  const [v, setV] = useState<FormValues>(initialValues);
+  useEffect(() => clearDraft(), []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [famConsent, setFamConsent] = useState(false);

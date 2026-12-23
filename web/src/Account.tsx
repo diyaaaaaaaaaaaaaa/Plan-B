@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { deleteMe } from './api';
+import { deleteMe, getProfile, saveProfile, type Profile } from './api';
+import { WhatsAppPanels } from './WhatsApp';
 import { disablePush, enablePush, pushState, type PushState } from './push';
 
 /** 1.5: phone notifications for this device. */
@@ -118,5 +119,98 @@ export function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
         </p>
       )}
     </fieldset>
+  );
+}
+
+/** Account page inside the signed-in app (#/profile): alert channels, WhatsApp, push, delete. */
+export function ProfilePage({
+  email,
+  onLogout,
+  onDeleted,
+}: {
+  email: string;
+  onLogout: () => void;
+  onDeleted: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [p, setP] = useState<Profile | null>(null);
+  const [saved, setSaved] = useState(false);
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError('');
+    try {
+      await fn();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  useEffect(() => {
+    run(async () => setP(await getProfile()));
+  }, []);
+  const toggle = (k: 'emailAlerts' | 'whatsappAlerts') => (e: { target: { checked: boolean } }) => {
+    setSaved(false);
+    setP((cur) => (cur ? { ...cur, [k]: e.target.checked } : cur));
+  };
+  return (
+    <section className="profile">
+      <div className="profile-card">
+        <h2>My account</h2>
+        <p className="profile-id">
+          <b>{p?.email ?? email}</b>
+          <span className="muted">Mobile: {p ? p.phone || 'not set' : '…'}</span>
+        </p>
+        <button className="link" onClick={onLogout}>
+          Log out
+        </button>
+      </div>
+      {p && (
+        <>
+          <fieldset>
+            <legend>Journey alerts</legend>
+            <label className="check">
+              <input type="checkbox" checked={p.emailAlerts} onChange={toggle('emailAlerts')} />{' '}
+              Email
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={p.whatsappAlerts}
+                onChange={toggle('whatsappAlerts')}
+              />{' '}
+              WhatsApp
+            </label>
+            <small>WhatsApp alerts need the one-time connection below.</small>
+            <button
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  setP(
+                    await saveProfile({
+                      emailAlerts: p.emailAlerts,
+                      whatsappAlerts: p.whatsappAlerts,
+                    }),
+                  );
+                  setSaved(true);
+                })
+              }
+            >
+              Save
+            </button>
+            {saved && <p role="status">Saved.</p>}
+          </fieldset>
+          <PushPanel />
+          <WhatsAppPanels />
+          <DeleteAccount onDeleted={onDeleted} />
+        </>
+      )}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }
