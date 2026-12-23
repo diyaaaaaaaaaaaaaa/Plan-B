@@ -17,7 +17,9 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
   const { path } = useLocation();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    setOpen(false);
+  }, [path]);
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 8);
     on();
@@ -30,7 +32,6 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
         <a className="s-brand" href="/" aria-label="Fog Mode home">
           <Mascot size={30} />
           <span>Fog Mode</span>
-          <small className="s-brand-tag">🚆 connecting trains</small>
         </a>
         <nav aria-label="Site" className="s-nav">
           {NAV.map((n) => (

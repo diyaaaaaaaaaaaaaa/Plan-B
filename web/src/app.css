@@ -1,0 +1,253 @@
+/* Signed-in app (My trips, Add trip, trip page, Account) in the same look as the public site.
+   The old theme's components read these variables, so redefining them here re-skins them. */
+.app {
+  --brand: #1462ff;
+  --brand-2: #1462ff;
+  --brand-deep: #0e4fd6;
+  --accent: #1462ff;
+  --ink: #262422;
+  --muted: #6b6661;
+  --line: #e3ded7;
+  --bg: #f6f5f2;
+  --radius: 20px;
+  --shadow: 0 1px 2px rgba(38, 36, 34, 0.05), 0 18px 40px -30px rgba(38, 36, 34, 0.4);
+  --shadow-sm: 0 1px 2px rgba(38, 36, 34, 0.06);
+}
+.site.app main.app-main {
+  padding: 6.75rem 0 3rem;
+}
+.app-wrap {
+  max-width: 54rem;
+}
+.app .jmain {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0;
+}
+.site .app-note {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 2rem 0 0;
+}
+
+/* nav: log out as a plain link next to the blue Add trip chip */
+.site .s-nav button.s-nav-logout {
+  background: none !important;
+  box-shadow: none !important;
+  border: 0;
+  min-height: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+  color: var(--ink-2);
+  font: inherit;
+  font-weight: 500;
+  font-size: 0.95rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+.site .s-nav button.s-nav-logout:hover {
+  background: var(--paper) !important;
+  color: var(--ink);
+}
+
+/* type */
+.app h2,
+.app h3,
+.app legend,
+.app .greet-hi {
+  font-family: var(--f-sans);
+  color: var(--ink);
+}
+.app .jmain h2 {
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-size: 1.6rem;
+}
+.app .jmain h3 {
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: -0.01em;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+.app p,
+.app label {
+  color: var(--ink-2);
+}
+.app .muted,
+.app small {
+  color: var(--muted);
+}
+
+/* buttons: flat blue pills, no glow */
+.app button:not(.link):not(.ghost):not(.pb-toggle):not(.pb-choose):not([class*='seg']):not(.s-menu),
+.app a.btn {
+  background: var(--blue) !important;
+  box-shadow: none !important;
+  font-family: var(--f-sans);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  border-radius: 999px;
+}
+.app button:not(.link):not(:disabled):not(.s-menu):hover,
+.app a.btn:hover {
+  filter: none;
+  background: var(--blue-2) !important;
+}
+.app a.btn {
+  color: #fff !important;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.6rem 1.2rem;
+}
+.app button.danger-btn {
+  background: #c2261b !important;
+}
+.app button.ghost {
+  background: #fff;
+  border: 1.5px solid var(--ink-2);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+/* form fields */
+.app input:not([type='checkbox']):not([type='radio']),
+.app select,
+.app textarea {
+  background: var(--paper) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 14px !important;
+  font-family: var(--f-sans);
+}
+.app input:not([type='checkbox']):not([type='radio']):focus,
+.app select:focus,
+.app textarea:focus {
+  background: #fff !important;
+  border-color: var(--blue) !important;
+  box-shadow: 0 0 0 4px rgba(20, 98, 255, 0.12);
+}
+.app input[type='checkbox'],
+.app input[type='radio'] {
+  accent-color: var(--blue);
+}
+
+/* fieldsets become white cards with a heading (account page, add-trip form) */
+.app fieldset {
+  background: #fff;
+  border: 0;
+  border-radius: 22px;
+  padding: 1.4rem 1.5rem 1.5rem;
+  margin: 0 0 1rem;
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.app fieldset > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin: 0 0 0.9rem;
+  font-weight: 600;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+.app fieldset > legend + * {
+  clear: both;
+}
+.app fieldset.danger {
+  box-shadow: inset 0 0 0 1.5px #f3c7c2;
+}
+
+/* account header card */
+.app .profile-card {
+  background: #fff;
+  border-radius: 22px;
+  padding: 1.5rem;
+  box-shadow: var(--shadow);
+}
+.app .profile-card h2 {
+  font-size: 1.8rem;
+}
+.app .profile-id b {
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+/* mascot greeting card */
+.app .greet {
+  border: 0;
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  padding: 1.1rem 1.25rem;
+}
+.app .greet-happy,
+.app .greet-waving,
+.app .greet-thinking {
+  background: #fff;
+}
+.app .greet .mascot svg {
+  filter: none;
+}
+.app .greet-hi {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* links that carry their own colours (the site makes plain links blue) */
+.app a.card,
+.app a.ticket {
+  color: var(--ink);
+  text-decoration: none;
+}
+.app a.pb-book {
+  color: #fff;
+  background: var(--blue);
+  border-radius: 999px;
+  padding: 0.55rem 1.1rem;
+}
+.app .tabbar a {
+  color: var(--muted);
+}
+.app .tabbar a.on {
+  color: var(--blue);
+}
+
+/* trip page bits with hard-coded old colours */
+.app .routestrip {
+  background: var(--dark);
+}
+.app .hero,
+.app .legcard,
+.app .ticket,
+.app a.card,
+.app .card,
+.app .planb,
+.app .tripform details {
+  border-radius: 22px;
+}
+.app .stepper li {
+  font-family: var(--f-sans);
+}
+
+/* mobile tab bar */
+@media (max-width: 900px) {
+  .site .s-nav button.s-nav-logout {
+    text-align: left;
+    padding: 0.75rem 0.6rem;
+    font-size: 1.02rem;
+  }
+}
+@media (max-width: 640px) {
+  .site.app main.app-main {
+    padding: 5.75rem 0 calc(6rem + env(safe-area-inset-bottom));
+  }
+  .app .tabbar a.on {
+    background: #e7efff;
+  }
+  .app .tabbar a.tab-add span {
+    background: var(--blue);
+    box-shadow: 0 8px 18px -8px rgba(20, 98, 255, 0.7);
+  }
+}

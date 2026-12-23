@@ -1681,36 +1681,6 @@
 }
 
 /* ---------- Train identity: announce pill, brand tag, station scene, track strip, board ---------- */
-.s-announce {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  margin: 0 0 1.6rem;
-  padding: 0.45rem 0.95rem;
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(38, 36, 34, 0.08);
-  font-size: 0.92rem;
-  font-weight: 500;
-  color: var(--ink-2);
-}
-.s-announce-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #ffb020;
-  box-shadow: 0 0 0 4px #fff1d0;
-}
-.s-brand-tag {
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: var(--muted);
-  background: var(--paper);
-  border-radius: 999px;
-  padding: 0.15rem 0.5rem;
-  margin-left: 0.15rem;
-}
 
 /* Station scene */
 .s-scene-sec {
@@ -1977,9 +1947,6 @@
 }
 
 @media (max-width: 900px) {
-  .s-brand-tag {
-    display: none;
-  }
   .ts-scene {
     padding: 1.5rem 0.75rem 1rem;
     border-radius: 22px;
@@ -2029,9 +1996,6 @@
   .ts-board-cols > :nth-child(3),
   .ts-board-row > :nth-child(3) {
     display: none;
-  }
-  .s-announce {
-    font-size: 0.8rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -42,10 +42,6 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
       {/* Hero */}
       <section className="s-hero">
         <div className="s-wrap">
-          <p className="s-announce">
-            <span className="s-announce-dot" /> Fog season is here · Alerts for connecting trains in
-            India
-          </p>
           <h1 className="s-display">
             Where foggy train delays <br />
             turn into a calm <em className="s-hand s-accent">Plan&nbsp;B</em>

@@ -24,7 +24,9 @@ function initialValues(): FormValues {
 
 export function NewJourney() {
   const [v, setV] = useState<FormValues>(initialValues);
-  useEffect(() => clearDraft(), []);
+  useEffect(() => {
+    clearDraft();
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [famConsent, setFamConsent] = useState(false);
