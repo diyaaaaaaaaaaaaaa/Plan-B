@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Mascot } from '../Mascot';
+import { Mascot, MOOD_LABEL, MOODS, type Mood } from '../Mascot';
 import { DitherClouds } from './DitherClouds';
+import { DepartureBoard, StationScene, TrackStrip } from './TrainArt';
 import type { TripDraft } from './router';
 import { ExampleAlert, Faq, ReadyToGo, TripSearch } from './Sections';
 
@@ -41,14 +42,18 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
       {/* Hero */}
       <section className="s-hero">
         <div className="s-wrap">
+          <p className="s-announce">
+            <span className="s-announce-dot" /> Fog season is here · Alerts for connecting trains in
+            India
+          </p>
           <h1 className="s-display">
-            Where foggy delays <br />
+            Where foggy train delays <br />
             turn into a calm <em className="s-hand s-accent">Plan&nbsp;B</em>
           </h1>
           <div className="s-hero-row">
             <p className="s-lead">
-              Go from refreshing train status at 5 a.m. to knowing exactly what to do. Fog Mode
-              watches both trains of your connection, warns you early if the change is at risk, and
+              Changing trains at New Delhi, Kanpur or Prayagraj this winter? Fog Mode watches both
+              of your trains, warns you early if a late first train puts the change at risk, and
               lines up other trains with seats and fares.
             </p>
             <div className="s-cta-pair">
@@ -61,8 +66,27 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
             </div>
           </div>
           <div id="search" className="s-hero-search">
+            <TrackStrip />
+            <span className="s-hero-owl">
+              <Mascot mood="waving" size={92} />
+            </span>
             <TripSearch signedIn={signedIn} preset={preset} />
           </div>
+        </div>
+      </section>
+
+      {/* Station scene: the product in one picture */}
+      <section className="s-scene-sec">
+        <div className="s-wrap">
+          <header className="s-scene-head">
+            <p className="s-hand s-kicker">Made for the change</p>
+            <h2>Your first train is late. Your second one won’t wait.</h2>
+            <p>
+              Fog Mode watches the gap between the two, so you hear about it on the first train, not
+              on the platform.
+            </p>
+          </header>
+          <StationScene />
         </div>
       </section>
 
@@ -134,23 +158,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
                 How we decide
               </a>
             </div>
-            <ul className="s-uilist" aria-label="Example trip status">
-              <li>
-                <span className="ico">🚆</span>12006 CDG → NDLS<b className="late">+52 min</b>
-              </li>
-              <li>
-                <span className="ico">🚉</span>Change at New Delhi<b>28 min</b>
-              </li>
-              <li>
-                <span className="ico">🚆</span>15128 NDLS → LKO<b className="ok">On time</b>
-              </li>
-              <li>
-                <span className="ico">⏱</span>You need<b>30 min</b>
-              </li>
-              <li className="hl">
-                <span className="ico">⚠️</span>Connection<b className="warn">At risk</b>
-              </li>
-            </ul>
+            <DepartureBoard />
             <blockquote className="s-panel-note">
               “If the first train is late but the second one is too, you may still make it. We count
               both.”
@@ -234,16 +242,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
       </section>
 
       {/* Mascot */}
-      <section className="s-meet">
-        <div className="s-wrap s-meet-row">
-          <Mascot size={120} mood="worried" />
-          <p>
-            <span className="s-hand">Meet Dhundhu.</span> Our little fog cloud keeps watch while you
-            sleep on the first train: happy when the gap is fine, worried when it shrinks, and ready
-            with a Plan B when it won’t work.
-          </p>
-        </div>
-      </section>
+      <MeetDhundhu />
 
       {/* FAQ */}
       <section className="s-faqsec">
@@ -260,5 +259,57 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
 
       <ReadyToGo signedIn={signedIn} />
     </>
+  );
+}
+
+const MOOD_STORY: Record<Mood, string> = {
+  waving: 'Says hello when you add your first trip.',
+  happy: 'Your connection has room to spare.',
+  thinking: 'Checking the latest on your trains, or waiting for fresher data.',
+  worried: 'The gap at your change station is shrinking.',
+  frustrated: 'Your connecting train leaves soon and you may not make it. Time to look at Plan B.',
+  sad: 'This connection won’t work. Your Plan B options are ready.',
+  shocked: 'One of your trains was cancelled.',
+  celebrating: 'You made the connection!',
+  sleepy: 'No trip to watch right now.',
+};
+
+/** Interactive mood gallery: pick a mood to see Dhundhu react. */
+function MeetDhundhu() {
+  const [mood, setMood] = useState<Mood>('frustrated');
+  return (
+    <section className="s-meet">
+      <div className="s-wrap">
+        <div className="s-meet-grid">
+          <div className="s-meet-stage">
+            <Mascot mood={mood} size={220} />
+          </div>
+          <div className="s-meet-copy">
+            <p className="s-hand s-kicker">Meet Dhundhu</p>
+            <h2>A little owl that feels your connection</h2>
+            <p>
+              Owls see through the dark and the fog, so Dhundhu keeps watch while you sleep on the
+              first train. One look tells you how your trip is going.
+            </p>
+            <p className="s-meet-now" aria-live="polite">
+              <b>{MOOD_LABEL[mood]}</b> · {MOOD_STORY[mood]}
+            </p>
+          </div>
+        </div>
+        <div className="s-moods" role="group" aria-label="Dhundhu's moods">
+          {MOODS.map((m) => (
+            <button
+              type="button"
+              key={m}
+              className={`s-mood link${m === mood ? ' on' : ''}`}
+              aria-pressed={m === mood}
+              onClick={() => setMood(m)}
+            >
+              <Mascot mood={m} size={64} label />
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }

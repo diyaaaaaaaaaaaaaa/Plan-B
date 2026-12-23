@@ -480,9 +480,19 @@ a.card:hover {
   background: linear-gradient(135deg, #fff8e6, #ffecbd);
   border-color: #ffdf94;
 }
-.greet-sad {
+.greet-sad,
+.greet-shocked,
+.greet-frustrated {
   background: linear-gradient(135deg, #fff2f1, #ffdcd8);
   border-color: #ffc4bd;
+}
+.greet-celebrating {
+  background: linear-gradient(135deg, #ecfbf2, #d3f5e1);
+  border-color: #b4ebcb;
+}
+.greet-sleepy {
+  background: linear-gradient(135deg, #f4f3f1, #e9e6e1);
+  border-color: #ddd8d0;
 }
 .greet p {
   margin: 0;

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { JourneySummary } from '@fogmode/core';
 import { listJourneys } from './api';
 import { ageLabel, STATE_LABEL } from './format';
-import { Mascot, moodFor } from '../Mascot';
+import { Mascot, moodFor, type Mood } from '../Mascot';
 
 export function StateBadge({ state }: { state?: JourneySummary['currentState'] }) {
   return state ? (
@@ -26,18 +26,28 @@ export function JourneyList() {
   const worst =
     active.find((j) => j.currentState === 'LIKELY_MISSED' || j.currentState === 'CANCELLED') ??
     active.find((j) => j.currentState === 'AT_RISK');
-  const mood = error ? 'worried' : moodFor(worst?.currentState);
+  const mood: Mood = error
+    ? 'shocked'
+    : !items
+      ? 'thinking'
+      : items.length === 0
+        ? 'waving'
+        : active.length === 0
+          ? 'sleepy'
+          : moodFor(worst?.currentState);
   const line = error
     ? 'I can’t reach the Fog Mode servers right now. Check your internet and try again.'
     : !items
       ? 'Checking on your trains…'
       : items.length === 0
         ? 'Namaste! Add your two trains and I’ll watch the connection for you.'
-        : worst
-          ? worst.currentState === 'AT_RISK'
-            ? 'One connection is getting tight. I’m watching closely.'
-            : 'A connection looks likely to be missed. Open it for your Plan B.'
-          : 'All your connections look fine. Relax, I’m on watch.';
+        : active.length === 0
+          ? 'No trip is being watched right now. Add one and I’ll wake up.'
+          : worst
+            ? worst.currentState === 'AT_RISK'
+              ? 'One connection is getting tight. I’m watching closely.'
+              : 'A connection looks likely to be missed. Open it for your Plan B.'
+            : 'All your connections look fine. Relax, I’m on watch.';
   return (
     <section>
       <div className={`greet greet-${mood}`}>

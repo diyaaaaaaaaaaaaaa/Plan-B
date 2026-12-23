@@ -67,7 +67,7 @@ export function App() {
     if (email === undefined)
       return (
         <div className="s-loading">
-          <Mascot size={72} />
+          <Mascot mood="thinking" size={72} />
           <p>Loading your trips…</p>
         </div>
       );

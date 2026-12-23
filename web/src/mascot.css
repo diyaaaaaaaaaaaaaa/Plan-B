@@ -1,0 +1,282 @@
+/* Dhundhu the owl: small, calm motion per mood. All motion stops for prefers-reduced-motion. */
+.mascot-fig {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+.mascot svg {
+  flex: none;
+  overflow: visible;
+}
+.mascot-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #6b6661;
+  letter-spacing: -0.01em;
+}
+.mascot-body,
+.mascot-eye,
+.mascot-wave,
+.mascot-twinkle path,
+.mascot-drop,
+.mascot-tear,
+.mascot-steam path,
+.mascot-clock,
+.mascot-pop,
+.mascot-confetti > *,
+.mascot-zzz path {
+  transform-box: fill-box;
+}
+
+/* whole-body motion */
+.mascot-body {
+  transform-origin: 50% 100%;
+  animation: owl-bob 3.4s ease-in-out infinite;
+}
+.mascot-worried .mascot-body {
+  animation-duration: 1.8s;
+}
+.mascot-frustrated .mascot-body {
+  animation: owl-stomp 0.9s ease-in-out infinite;
+}
+.mascot-shocked .mascot-body {
+  animation: owl-jolt 2.6s ease-in-out infinite;
+}
+.mascot-celebrating .mascot-body {
+  animation: owl-hop 1.1s ease-in-out infinite;
+}
+.mascot-sleepy .mascot-body {
+  animation: owl-breathe 4.5s ease-in-out infinite;
+}
+.mascot-sad .mascot-body {
+  animation: owl-breathe 3.8s ease-in-out infinite;
+}
+
+/* parts */
+.mascot-eye {
+  transform-origin: center;
+  animation: owl-blink 5s infinite;
+}
+.mascot-wave {
+  transform-origin: 0% 100%;
+  animation: owl-wave 1.6s ease-in-out infinite;
+}
+.mascot-twinkle path {
+  transform-origin: center;
+  animation: owl-twinkle 2s ease-in-out infinite;
+}
+.mascot-twinkle path:nth-child(2) {
+  animation-delay: 0.7s;
+}
+.mascot-dots circle {
+  animation: owl-dot 1.8s ease-in-out infinite;
+}
+.mascot-dots circle:nth-child(2) {
+  animation-delay: 0.25s;
+}
+.mascot-dots circle:nth-child(3) {
+  animation-delay: 0.5s;
+}
+.mascot-drop,
+.mascot-tear {
+  animation: owl-drip 2.4s ease-in infinite;
+}
+.mascot-steam path {
+  animation: owl-steam 1.2s ease-out infinite;
+}
+.mascot-steam path:nth-child(2) {
+  animation-delay: 0.4s;
+}
+.mascot-clock {
+  transform-origin: center;
+  animation: owl-ring 0.5s ease-in-out infinite;
+}
+.mascot-pop {
+  transform-origin: 50% 100%;
+  animation: owl-pop 2.6s ease-out infinite;
+}
+.mascot-confetti > * {
+  transform-origin: center;
+  animation: owl-twinkle 1.4s ease-in-out infinite;
+}
+.mascot-confetti > :nth-child(odd) {
+  animation-delay: 0.5s;
+}
+.mascot-zzz path {
+  animation: owl-zzz 3s ease-in-out infinite;
+}
+.mascot-zzz path:nth-child(2) {
+  animation-delay: 1.5s;
+}
+
+@keyframes owl-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5%);
+  }
+}
+@keyframes owl-breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.015, 0.985);
+  }
+}
+@keyframes owl-stomp {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-3deg);
+  }
+  75% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes owl-jolt {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  8% {
+    transform: translateY(-5%) scale(1.03, 0.98);
+  }
+  16% {
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes owl-hop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  15% {
+    transform: translateY(0) scale(1.04, 0.95);
+  }
+  45% {
+    transform: translateY(-8%) scale(0.98, 1.03);
+  }
+  70% {
+    transform: translateY(0) scale(1.02, 0.98);
+  }
+}
+@keyframes owl-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes owl-wave {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  50% {
+    transform: rotate(-18deg);
+  }
+}
+@keyframes owl-twinkle {
+  0%,
+  100% {
+    transform: scale(0.6);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+}
+@keyframes owl-dot {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes owl-drip {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  70% {
+    transform: translateY(5px);
+    opacity: 1;
+  }
+  85% {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  86% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+}
+@keyframes owl-steam {
+  0% {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+@keyframes owl-ring {
+  0%,
+  100% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes owl-pop {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  8% {
+    transform: scaleY(1.35);
+  }
+  16% {
+    transform: scaleY(1);
+  }
+}
+@keyframes owl-zzz {
+  0% {
+    transform: translate(0, 4px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(4px, -8px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot svg *,
+  .mascot-body {
+    animation: none !important;
+  }
+}

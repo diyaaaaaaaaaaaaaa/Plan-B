@@ -9,6 +9,7 @@ import './styles.css';
 import './journey/journey.css';
 import './theme.css';
 import './site/site.css';
+import './mascot.css';
 import { App } from './App';
 
 // Dev-only preview of the Plan B panel on sample data; not part of production builds.

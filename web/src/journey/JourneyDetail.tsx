@@ -19,7 +19,7 @@ import {
 import { PlanBPanel } from './PlanBPanel';
 import { ReplayControls } from './ReplayControls';
 import { VoiceNote } from './VoiceNote';
-import { Mascot, moodFor } from '../Mascot';
+import { Mascot, moodForSnapshot } from '../Mascot';
 import { AlertChips, GapChart, GapGauge, RouteStrip, StatTiles } from './Overview';
 import { SourceAge } from './SourceAge';
 import { Timeline } from './Timeline';
@@ -162,6 +162,9 @@ export function JourneyDetail({ id }: { id: string }) {
           >
             {final ? (
               <>
+                <div className="hero-top">
+                  <Mascot mood={moodForSnapshot(latest, now, final)} size={72} speak />
+                </div>
                 <span
                   className={`badge badge-${final.kind === 'made' ? 'SAFE' : 'LIKELY_MISSED'} big`}
                 >
@@ -176,7 +179,7 @@ export function JourneyDetail({ id }: { id: string }) {
             ) : (
               <>
                 <div className="hero-top">
-                  <Mascot mood={moodFor(latest.state)} size={72} speak />
+                  <Mascot mood={moodForSnapshot(latest, now)} size={72} speak />
                 </div>
                 <div className="hero-main">
                   <GapGauge gap={latest.bufferMin} need={j.minTransferMin} state={latest.state} />
@@ -261,7 +264,7 @@ export function JourneyDetail({ id }: { id: string }) {
       ) : (
         <div className="hero hero-NONE">
           <div className="hero-top">
-            <Mascot size={72} />
+            <Mascot mood="sleepy" size={72} />
           </div>
           <span className="badge badge-NONE big">Waiting for first reading</span>
           <p className="blurb">

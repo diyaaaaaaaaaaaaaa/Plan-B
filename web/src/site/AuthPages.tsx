@@ -81,7 +81,7 @@ export function AuthPage({
           <div className="s-auth-promo-in">
             <h2 className="s-hand">{mode === 'login' ? 'Welcome back!' : 'Travel calmer'}</h2>
             <div className="s-auth-promo-card">
-              <Mascot size={52} />
+              <Mascot mood="waving" size={64} />
               <p>
                 {mode === 'login'
                   ? 'Log in to see your trips, alerts and Plan B options.'

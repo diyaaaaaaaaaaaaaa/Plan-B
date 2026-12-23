@@ -146,7 +146,7 @@ export function AboutPage({ signedIn }: { signedIn: boolean }) {
       <section className="s-section">
         <div className="s-wrap s-split s-split-mascot">
           <div className="s-mascot-card">
-            <Mascot size={150} />
+            <Mascot mood="waving" size={150} />
           </div>
           <div>
             <h2>A small team with one goal</h2>
@@ -202,7 +202,7 @@ export function NotFound() {
   return (
     <section className="s-section s-404">
       <div className="s-wrap s-narrow">
-        <Mascot size={110} mood="sad" />
+        <Mascot size={110} mood="shocked" />
         <h1>This platform doesn’t exist</h1>
         <p>The page you were looking for isn’t here. Let’s get you back on track.</p>
         <a className="s-btn s-btn-solid" href="/">

@@ -490,8 +490,8 @@
   padding: 4.5rem 3.25rem 6rem;
   margin-bottom: 1rem;
   display: grid;
-  grid-template-columns: 1fr 1.05fr 1fr;
-  gap: 2.5rem;
+  grid-template-columns: 0.9fr 1.3fr 0.85fr;
+  gap: 2rem;
   align-items: center;
 }
 .s-panel-flip {
@@ -827,28 +827,86 @@
 }
 
 /* ---------- Mascot ---------- */
+.s-hero-search {
+  position: relative;
+}
+.s-hero-owl {
+  position: absolute;
+  right: 2.5rem;
+  top: -78px;
+  z-index: 2;
+  pointer-events: none;
+}
 .s-meet {
-  padding: 1rem 0 4rem;
+  padding: 2rem 0 5rem;
 }
-.s-meet-row {
-  display: flex;
+.s-meet-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 3rem;
   align-items: center;
-  gap: 2rem;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  padding-top: 2.5rem;
-  padding-bottom: 2.5rem;
+  background: #fff;
+  border-radius: 28px;
+  padding: 2.5rem 3rem;
 }
-.site .s-meet p {
-  font-family: var(--f-serif);
-  font-style: italic;
-  font-size: clamp(1.3rem, 2.2vw, 1.75rem);
-  line-height: 1.35;
-  margin: 0;
-  max-width: 50rem;
+.s-meet-stage {
+  display: grid;
+  place-items: center;
+  min-height: 17rem;
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 50% 60%, #eef3ff 0, #eef3ff 38%, transparent 39%),
+    repeating-linear-gradient(0deg, transparent 0 22px, #f1eee9 22px 23px);
 }
-.s-meet .s-hand {
-  font-size: 1.15em;
+.site .s-meet-copy h2 {
+  font-size: clamp(1.8rem, 3vw, 2.5rem);
+  line-height: 1.05;
+  font-weight: 600;
+  margin: 0 0 1rem;
+}
+.site .s-meet-copy p {
+  line-height: 1.55;
+  margin: 0 0 1rem;
+}
+.site .s-meet-now {
+  background: var(--paper);
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+  min-height: 4.5rem;
+}
+.s-meet-now b {
+  color: var(--blue);
+}
+.s-moods {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+.site button.s-mood {
+  display: grid;
+  place-items: center;
+  padding: 0.8rem 0.3rem 0.6rem;
+  min-height: 0;
+  background: #fff !important;
+  box-shadow: none !important;
+  border: 1.5px solid transparent;
+  border-radius: 18px;
+  text-decoration: none;
+  cursor: pointer;
+  font-family: var(--f-sans);
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+.site button.s-mood:hover {
+  transform: translateY(-2px);
+}
+.site button.s-mood.on {
+  border-color: var(--blue);
+}
+.s-mood.on .mascot-label {
+  color: var(--blue);
 }
 
 /* ---------- FAQ ---------- */
@@ -1501,6 +1559,14 @@
   .site .s-dark h2 {
     margin-bottom: 2.5rem;
   }
+  .s-meet-grid {
+    grid-template-columns: 1fr;
+    padding: 1.5rem;
+    gap: 1.5rem;
+  }
+  .s-moods {
+    grid-template-columns: repeat(5, 1fr);
+  }
   .s-dark-cols,
   .s-stats-row,
   .s-faq-grid,
@@ -1590,9 +1656,16 @@
   .s-features {
     grid-template-columns: 1fr;
   }
-  .s-meet-row {
-    flex-direction: column;
-    align-items: flex-start;
+  .s-moods {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .s-hero-owl {
+    right: 1rem;
+    top: -64px;
+  }
+  .s-hero-owl svg {
+    width: 72px;
+    height: 72px;
   }
   .s-ready-art {
     padding: 2rem 1.25rem 1.25rem;
@@ -1604,5 +1677,369 @@
   }
   .s-footer-grid {
     padding-right: 3.5rem;
+  }
+}
+
+/* ---------- Train identity: announce pill, brand tag, station scene, track strip, board ---------- */
+.s-announce {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0 0 1.6rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(38, 36, 34, 0.08);
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.s-announce-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffb020;
+  box-shadow: 0 0 0 4px #fff1d0;
+}
+.s-brand-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--muted);
+  background: var(--paper);
+  border-radius: 999px;
+  padding: 0.15rem 0.5rem;
+  margin-left: 0.15rem;
+}
+
+/* Station scene */
+.s-scene-sec {
+  padding: 1.5rem 0 2.5rem;
+}
+.s-scene-head {
+  max-width: 44rem;
+  margin: 0 0 1.5rem;
+}
+.site .s-scene-head h2 {
+  font-size: clamp(1.8rem, 3.4vw, 2.8rem);
+  line-height: 1.05;
+  font-weight: 600;
+  margin: 0 0 0.8rem;
+}
+.site .s-scene-head p:not(.s-kicker) {
+  font-size: 1.08rem;
+  line-height: 1.5;
+  margin: 0;
+}
+.ts-scene {
+  position: relative;
+  margin: 0;
+  background: #fff;
+  border-radius: 28px;
+  padding: 2.5rem 1.5rem 1.25rem;
+  overflow: hidden;
+}
+.ts-stage {
+  position: relative;
+  aspect-ratio: 4 / 1;
+}
+.ts-stage > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ts-owl {
+  position: absolute;
+  left: 53.6%;
+  top: 31%;
+  width: 7.5%;
+}
+.ts-owl svg {
+  width: 100%;
+  height: auto;
+}
+.ts-tag {
+  position: absolute;
+  transform: translateY(-50%);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px -10px rgba(38, 36, 34, 0.4);
+}
+.ts-tag b {
+  font-weight: 700;
+}
+.ts-tag::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 0.45rem;
+  vertical-align: 1px;
+}
+.ts-tag-late::before {
+  background: #ff6a4d;
+}
+.ts-tag-wait::before {
+  background: var(--blue);
+}
+.ts-tag-gap {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+}
+.ts-tag-gap::before {
+  background: #ffb020;
+}
+.ts-fog {
+  animation: ts-drift 6s ease-in-out infinite alternate;
+}
+.ts-arriving {
+  animation: ts-rumble 0.6s steps(2) infinite;
+}
+@keyframes ts-drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-26px);
+  }
+}
+@keyframes ts-rumble {
+  0% {
+    transform: translate(20px, 201px);
+  }
+  50% {
+    transform: translate(20px, 200px);
+  }
+}
+
+/* Track along the top edge of the search card, with a little train running on it */
+.ts-strip {
+  position: absolute;
+  left: 1.5rem;
+  right: 1.5rem;
+  top: -30px;
+  height: 30px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ts-strip-rails {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 13px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 3px / 100% 1.5px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 0 8px / 100% 1.5px no-repeat,
+    repeating-linear-gradient(90deg, rgba(38, 36, 34, 0.3) 0 2px, transparent 2px 18px) 0 5px / 100%
+      8px no-repeat;
+}
+.ts-strip-train {
+  position: absolute;
+  bottom: 9px;
+  left: 0;
+  width: 150px;
+  height: 24px;
+  animation: ts-run 16s linear infinite;
+}
+@keyframes ts-run {
+  from {
+    transform: translateX(-160px);
+  }
+  to {
+    transform: translateX(calc(72rem + 20px));
+  }
+}
+
+/* Departure board */
+.ts-board {
+  background: #1d1b1a;
+  border-radius: 18px;
+  padding: 1rem 1.1rem 1.1rem;
+  color: #ffc247;
+  font-family: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-size: 0.8rem;
+  box-shadow: 0 24px 50px -28px rgba(20, 18, 16, 0.7);
+}
+.ts-board-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #fff;
+  font-family: var(--f-sans);
+  text-transform: none;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+  font-size: 0.95rem;
+  margin-bottom: 0.8rem;
+}
+.ts-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  color: #a8a29b;
+}
+.ts-live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #35d07f;
+  animation: ts-blink 1.4s ease-in-out infinite;
+}
+.ts-board-cols,
+.ts-board-row {
+  display: grid;
+  grid-template-columns:
+    calc(5ch + 0.7rem) minmax(0, 1fr) calc(5ch + 0.7rem) calc(5ch + 0.7rem)
+    calc(7ch + 0.7rem);
+  gap: 0.3rem;
+}
+.ts-board-cols {
+  color: #8f8881;
+  padding: 0 0 0.35rem;
+}
+.ts-board-cols span {
+  padding: 0 0.35rem;
+  font-size: 0.68rem;
+}
+.ts-board-row span {
+  background: #2a2725;
+  border-radius: 5px;
+  padding: 0.5rem 0.35rem;
+  position: relative;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ts-board-row span::after {
+  /* split-flap seam */
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.45);
+}
+.ts-board-row + .ts-board-row {
+  margin-top: 0.35rem;
+}
+.ts-board-row .late {
+  color: #ff7b5e;
+  animation: ts-blink 1.2s steps(2) infinite;
+}
+.ts-board-row .ok {
+  color: #5fe39a;
+}
+.ts-board-row .amber {
+  color: #ffd27a;
+}
+.ts-board-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  padding-top: 0.8rem;
+  border-top: 1px dashed #4a4542;
+  font-family: var(--f-sans);
+  text-transform: none;
+  letter-spacing: 0;
+  color: #d9d3cc;
+  font-size: 0.88rem;
+}
+.ts-board-foot b {
+  color: #fff;
+}
+.ts-risk {
+  background: #ffb020;
+  color: #1d1b1a;
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  font-weight: 700;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+@keyframes ts-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (max-width: 900px) {
+  .s-brand-tag {
+    display: none;
+  }
+  .ts-scene {
+    padding: 1.5rem 0.75rem 1rem;
+    border-radius: 22px;
+  }
+  .ts-tag {
+    font-size: 0.72rem;
+    padding: 0.25rem 0.55rem;
+  }
+}
+@media (max-width: 600px) {
+  .ts-scene {
+    padding-top: 3rem;
+    padding-bottom: 5rem;
+  }
+  /* zoom in on the station: board, Dhundhu, the waiting train and the late train's front */
+  .ts-stage {
+    width: 165%;
+    margin-left: -52%;
+  }
+  .ts-tag-wait {
+    left: auto !important;
+    right: 9%;
+    top: -2.2rem !important;
+    transform: none;
+  }
+  .ts-tag-late {
+    left: 33% !important;
+    top: auto !important;
+    bottom: -2.4rem;
+    transform: none;
+  }
+  .ts-tag-gap {
+    left: 33% !important;
+    top: auto !important;
+    bottom: -4.4rem;
+    transform: none;
+  }
+  .ts-strip {
+    left: 1rem;
+    right: 1rem;
+  }
+  /* phones: drop the scheduled-time column so the route fits */
+  .ts-board-cols,
+  .ts-board-row {
+    grid-template-columns: calc(5ch + 0.7rem) minmax(0, 1fr) calc(5ch + 0.7rem) calc(7ch + 0.7rem);
+  }
+  .ts-board-cols > :nth-child(3),
+  .ts-board-row > :nth-child(3) {
+    display: none;
+  }
+  .s-announce {
+    font-size: 0.8rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-fog,
+  .ts-arriving,
+  .ts-strip-train,
+  .ts-live i,
+  .ts-board-row .late {
+    animation: none;
   }
 }

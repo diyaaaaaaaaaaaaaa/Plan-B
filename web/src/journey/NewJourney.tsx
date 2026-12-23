@@ -57,7 +57,7 @@ export function NewJourney() {
   return (
     <section>
       <div className="greet greet-happy">
-        <Mascot size={80} />
+        <Mascot mood="waving" size={80} />
         <div>
           <p className="greet-hi">Add your trip</p>
           <p className="greet-line">
