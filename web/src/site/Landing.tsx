@@ -1,162 +1,264 @@
 import { useState } from 'react';
 import { Mascot } from '../Mascot';
+import { DitherClouds } from './DitherClouds';
 import type { TripDraft } from './router';
-import { CtaBand, ExampleAlert, Faq, FeatureGrid, Steps, TripSearch } from './Sections';
+import { ExampleAlert, Faq, ReadyToGo, TripSearch } from './Sections';
 
-const ROUTES: { from: string; via: string; to: string; names: string }[] = [
-  { from: 'CDG', via: 'NDLS', to: 'LKO', names: 'Chandigarh → New Delhi → Lucknow' },
-  { from: 'ASR', via: 'NDLS', to: 'PNBE', names: 'Amritsar → New Delhi → Patna' },
-  { from: 'JAT', via: 'NDLS', to: 'BSB', names: 'Jammu Tawi → New Delhi → Varanasi' },
-  { from: 'NDLS', via: 'CNB', to: 'GKP', names: 'New Delhi → Kanpur → Gorakhpur' },
-  { from: 'JP', via: 'AGC', to: 'PRYJ', names: 'Jaipur → Agra → Prayagraj' },
-  { from: 'NDLS', via: 'PRYJ', to: 'HWH', names: 'New Delhi → Prayagraj → Howrah' },
+const ROUTES: { from: string; via: string; to: string; names: string; tag: string }[] = [
+  {
+    from: 'CDG',
+    via: 'NDLS',
+    to: 'LKO',
+    names: 'Chandigarh → New Delhi → Lucknow',
+    tag: 'Punjab–UP',
+  },
+  {
+    from: 'ASR',
+    via: 'NDLS',
+    to: 'PNBE',
+    names: 'Amritsar → New Delhi → Patna',
+    tag: 'Punjab–Bihar',
+  },
+  {
+    from: 'JAT',
+    via: 'NDLS',
+    to: 'BSB',
+    names: 'Jammu Tawi → New Delhi → Varanasi',
+    tag: 'J&K–UP',
+  },
+  { from: 'JP', via: 'AGC', to: 'PRYJ', names: 'Jaipur → Agra → Prayagraj', tag: 'Rajasthan–UP' },
 ];
 
 export function Landing({ signedIn }: { signedIn: boolean }) {
   const [preset, setPreset] = useState<Partial<TripDraft>>();
   const pick = (r: (typeof ROUTES)[number]) => {
     setPreset({ from: r.from, via: r.via, to: r.to });
-    document.getElementById('search')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('search')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
+  const start = signedIn ? '/#/journeys/new' : '/signup';
   return (
     <>
+      {/* Hero */}
       <section className="s-hero">
         <div className="s-wrap">
-          <div className="s-hero-copy">
-            <p className="s-kicker s-kicker-light">For connecting trains in fog season</p>
-            <h1>
-              Don’t miss your
-              <br />
-              connecting train.
-            </h1>
+          <h1 className="s-display">
+            Where foggy delays <br />
+            turn into a calm <em className="s-hand s-accent">Plan&nbsp;B</em>
+          </h1>
+          <div className="s-hero-row">
             <p className="s-lead">
-              Fog Mode watches both of your trains, tells you early if the change is at risk, and
-              lines up a Plan B with seats and fares.
+              Go from refreshing train status at 5 a.m. to knowing exactly what to do. Fog Mode
+              watches both trains of your connection, warns you early if the change is at risk, and
+              lines up other trains with seats and fares.
             </p>
+            <div className="s-cta-pair">
+              <a className="s-btn s-btn-blue" href={start}>
+                Start for free
+              </a>
+              <a className="s-btn s-btn-outline" href="/how-it-works">
+                See how it works
+              </a>
+            </div>
           </div>
           <div id="search" className="s-hero-search">
             <TripSearch signedIn={signedIn} preset={preset} />
           </div>
-          <ul className="s-trust">
-            <li>
-              <b>Every few minutes</b>
-              <span>both trains checked</span>
-            </li>
-            <li>
-              <b>3 ways</b>
-              <span>email, WhatsApp, phone</span>
-            </li>
-            <li>
-              <b>Seats + fares</b>
-              <span>on every Plan B</span>
-            </li>
-            <li>
-              <b>₹0</b>
-              <span>free during beta</span>
-            </li>
-          </ul>
         </div>
       </section>
 
-      <section className="s-section">
+      {/* Dark promise panel */}
+      <section className="s-band">
         <div className="s-wrap">
-          <header className="s-sechead">
-            <p className="s-kicker">Popular connections</p>
-            <h2>Routes where fog hits hardest</h2>
-            <p>Tap one to fill in the stations, then add your train numbers.</p>
-          </header>
-          <div className="s-routes">
-            {ROUTES.map((r) => (
-              <button type="button" key={r.names} className="s-route link" onClick={() => pick(r)}>
-                <span className="s-route-codes">
-                  {r.from} <i>→</i> {r.via} <i>→</i> {r.to}
-                </span>
-                <span className="s-route-names">{r.names}</span>
-              </button>
-            ))}
+          <div className="s-dark">
+            <h2>
+              <span className="s-grad">Most delay alerts only tell you a train is late.</span>{' '}
+              <br />
+              With Fog Mode, you know what to do next.
+            </h2>
+            <div className="s-dark-cols">
+              <div>
+                <i className="dot dot-violet" />
+                <h3>Warnings that arrive early</h3>
+                <p>
+                  We work out the gap at your change station, so you hear about a problem while
+                  there is still time to act.
+                </p>
+              </div>
+              <div>
+                <i className="dot dot-rose" />
+                <h3>Plan B with real seats</h3>
+                <p>
+                  Other trains from your change station, ranked, with seat status by class and
+                  fares.
+                </p>
+              </div>
+              <div>
+                <i className="dot dot-peach" />
+                <h3>Family stays in the loop</h3>
+                <p>
+                  Whoever is picking you up gets the same update, after they agree to it themselves.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="s-section s-section-alt">
+      {/* Intro line */}
+      <section className="s-intro">
         <div className="s-wrap">
-          <header className="s-sechead">
-            <p className="s-kicker">How it works</p>
-            <h2>From worry to Plan B in four steps</h2>
-          </header>
-          <Steps />
-          <p className="s-more">
-            <a href="/how-it-works">More about how it works →</a>
+          <p>
+            Getting you there through four simple steps: <a href="/how-it-works">Watch</a>,{' '}
+            <a href="/how-it-works">Warn</a>, <a href="/features">Plan B</a>, and{' '}
+            <a href="/faq">Book</a>.
           </p>
         </div>
       </section>
 
-      <section className="s-section">
-        <div className="s-wrap s-split">
-          <div>
-            <p className="s-kicker">What you get</p>
-            <h2>An alert that tells you what to do next</h2>
-            <p className="s-split-lead">
-              Not just “train late”. Fog Mode works out whether you will still make the change, says
-              why, and shows trains you can switch to with live seat status.
-            </p>
-            <ul className="s-ticks">
-              <li>Expected gap at your change station, in minutes</li>
-              <li>Plan B trains ranked by arrival, seats and fare</li>
-              <li>Choose a Plan B on the web or by replying on WhatsApp</li>
-              <li>Your family contact gets the same update</li>
+      {/* Product panels */}
+      <section className="s-band">
+        <div className="s-wrap">
+          <article className="s-panel">
+            <DitherClouds palette="sky" seed={11} density={0.55} className="s-panel-clouds" />
+            <div className="s-panel-copy">
+              <h2>
+                Two trains, <br />
+                one watch
+              </h2>
+              <p>
+                A connection is only as good as the gap between the trains. Fog Mode follows both,
+                matches them to your stations, and tells you if the gap is shrinking, with the
+                reason in plain words.
+              </p>
+              <a className="s-btn s-btn-outline" href="/how-it-works">
+                How we decide
+              </a>
+            </div>
+            <ul className="s-uilist" aria-label="Example trip status">
+              <li>
+                <span className="ico">🚆</span>12006 CDG → NDLS<b className="late">+52 min</b>
+              </li>
+              <li>
+                <span className="ico">🚉</span>Change at New Delhi<b>28 min</b>
+              </li>
+              <li>
+                <span className="ico">🚆</span>15128 NDLS → LKO<b className="ok">On time</b>
+              </li>
+              <li>
+                <span className="ico">⏱</span>You need<b>30 min</b>
+              </li>
+              <li className="hl">
+                <span className="ico">⚠️</span>Connection<b className="warn">At risk</b>
+              </li>
             </ul>
-            <a className="s-btn s-btn-solid" href={signedIn ? '/#/journeys/new' : '/signup'}>
-              {signedIn ? 'Add a trip' : 'Get started free'}
-            </a>
-          </div>
-          <ExampleAlert />
+            <blockquote className="s-panel-note">
+              “If the first train is late but the second one is too, you may still make it. We count
+              both.”
+              <cite>How Fog Mode reads a connection</cite>
+            </blockquote>
+          </article>
+
+          <article className="s-panel s-panel-flip">
+            <DitherClouds palette="sky" seed={23} density={0.5} className="s-panel-clouds" />
+            <div className="s-panel-copy">
+              <h2>
+                A Plan B <br />
+                before you ask
+              </h2>
+              <p>
+                When the connection looks shaky, Fog Mode lines up other trains from your change
+                station. Pick one on the web or reply 1, 2 or 3 on WhatsApp, then book it on IRCTC.
+              </p>
+              <a className="s-btn s-btn-outline" href="/features">
+                Explore Plan B
+              </a>
+            </div>
+            <ExampleAlert />
+          </article>
         </div>
       </section>
 
-      <section className="s-section s-section-alt">
+      {/* Numbers */}
+      <section className="s-stats">
         <div className="s-wrap">
-          <header className="s-sechead">
-            <p className="s-kicker">Features</p>
-            <h2>Everything you need on a foggy travel day</h2>
+          <h2>Why travel with Fog Mode?</h2>
+          <div className="s-stats-row">
+            <div>
+              <p className="s-hand">Reach you anywhere</p>
+              <strong>
+                3<sup>ways</sup>
+              </strong>
+              <span>email, WhatsApp and phone notifications</span>
+            </div>
+            <div>
+              <p className="s-hand">Free while in beta</p>
+              <strong>
+                ₹0<sup>/trip</sup>
+              </strong>
+              <span>no card, no catch, cancel any time</span>
+            </div>
+            <div>
+              <p className="s-hand">Your data, your call</p>
+              <strong>
+                1<sup>tap</sup>
+              </strong>
+              <span>to delete your account and everything in it</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Routes as cards */}
+      <section className="s-cards">
+        <div className="s-wrap s-cards-grid">
+          <header>
+            <h2>Routes where fog hits hardest</h2>
+            <p>
+              Winter fog across the north slows trains for hours. Tap a route to fill in the
+              stations above, then add your train numbers.
+            </p>
           </header>
-          <FeatureGrid limit={6} />
-          <p className="s-more">
-            <a href="/features">See all features →</a>
+          {ROUTES.map((r, i) => (
+            <button type="button" key={r.names} className="s-card link" onClick={() => pick(r)}>
+              <span className="s-card-art">
+                <DitherClouds palette={i % 2 ? 'mist' : 'dusk'} seed={31 + i * 5} density={0.5} />
+                <b>
+                  {r.from} → {r.via} → {r.to}
+                </b>
+              </span>
+              <small>{r.tag}</small>
+              <span className="s-card-title">{r.names}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Mascot */}
+      <section className="s-meet">
+        <div className="s-wrap s-meet-row">
+          <Mascot size={120} mood="worried" />
+          <p>
+            <span className="s-hand">Meet Dhundhu.</span> Our little fog cloud keeps watch while you
+            sleep on the first train: happy when the gap is fine, worried when it shrinks, and ready
+            with a Plan B when it won’t work.
           </p>
         </div>
       </section>
 
-      <section className="s-section">
-        <div className="s-wrap s-split s-split-mascot">
-          <div className="s-mascot-card">
-            <Mascot size={140} mood="worried" />
-          </div>
-          <div>
-            <p className="s-kicker">Meet Dhundhu</p>
-            <h2>Your little fog cloud on duty</h2>
-            <p className="s-split-lead">
-              Dhundhu keeps watch while you sleep on the first train. Happy when the gap is fine,
-              worried when it shrinks, and ready with a Plan B when it’s not going to work.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="s-section s-section-alt">
-        <div className="s-wrap s-narrow">
-          <header className="s-sechead">
-            <p className="s-kicker">Questions</p>
-            <h2>Frequently asked</h2>
+      {/* FAQ */}
+      <section className="s-faqsec">
+        <div className="s-wrap s-faq-grid">
+          <header>
+            <h2>Questions, answered</h2>
+            <a className="s-btn s-btn-outline" href="/faq">
+              All questions
+            </a>
           </header>
           <Faq limit={5} />
-          <p className="s-more">
-            <a href="/faq">All questions →</a>
-          </p>
         </div>
       </section>
 
-      <CtaBand signedIn={signedIn} />
+      <ReadyToGo signedIn={signedIn} />
     </>
   );
 }

@@ -8,7 +8,8 @@ export function HowItWorksPage({ signedIn }: { signedIn: boolean }) {
     <>
       <PageHero
         kicker="How it works"
-        title="We watch the trains. You get a heads-up and a Plan B."
+        title="We watch the trains. You get a heads-up and a"
+        accent="Plan B"
         lead="Fog Mode is built for one problem: a late first train that makes you miss the second one."
       />
       <section className="s-section">
@@ -76,7 +77,8 @@ export function FeaturesPage({ signedIn }: { signedIn: boolean }) {
     <>
       <PageHero
         kicker="Features"
-        title="Built for foggy travel days"
+        title="Built for foggy"
+        accent="travel days"
         lead="Everything Fog Mode does to get you to your destination, even when the first train doesn’t."
       />
       <section className="s-section">
@@ -118,7 +120,8 @@ export function FaqPage({ signedIn }: { signedIn: boolean }) {
     <>
       <PageHero
         kicker="Help"
-        title="Frequently asked questions"
+        title="Frequently asked"
+        accent="questions"
         lead="Can’t find your answer? Write to us from the Contact link at the bottom of the page."
       />
       <section className="s-section">
@@ -136,7 +139,8 @@ export function AboutPage({ signedIn }: { signedIn: boolean }) {
     <>
       <PageHero
         kicker="About us"
-        title="Why we built Fog Mode"
+        title="Why we built"
+        accent="Fog Mode"
         lead="Every winter, dense fog across North India makes trains hours late, and travellers with a connection find out too late."
       />
       <section className="s-section">

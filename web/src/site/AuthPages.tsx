@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { normalizePhone } from '@fogmode/core';
 import { Mascot } from '../Mascot';
+import { DitherClouds } from './DitherClouds';
 import {
   confirmSignup,
   friendlyError,
@@ -76,18 +77,23 @@ export function AuthPage({
     <section className="s-auth">
       <div className="s-wrap s-auth-grid">
         <aside className="s-auth-promo">
-          <Mascot size={96} />
-          <h2>{mode === 'login' ? 'Welcome back' : 'Travel calmer this winter'}</h2>
-          <p>
-            {mode === 'login'
-              ? 'Log in to see your trips, alerts and Plan B options.'
-              : 'Create a free account and let Fog Mode watch your connecting trains.'}
-          </p>
-          <ul className="s-ticks s-ticks-light">
-            {PERKS.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
+          <DitherClouds palette="dusk" seed={mode === 'login' ? 5 : 14} density={0.38} />
+          <div className="s-auth-promo-in">
+            <h2 className="s-hand">{mode === 'login' ? 'Welcome back!' : 'Travel calmer'}</h2>
+            <div className="s-auth-promo-card">
+              <Mascot size={52} />
+              <p>
+                {mode === 'login'
+                  ? 'Log in to see your trips, alerts and Plan B options.'
+                  : 'Create a free account and let Fog Mode watch your connecting trains.'}
+              </p>
+              <ul className="s-ticks">
+                {PERKS.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
         </aside>
         <div className="s-auth-card">
           {stage === 'form' && (

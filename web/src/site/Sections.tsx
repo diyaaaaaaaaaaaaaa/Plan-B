@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { DitherClouds } from './DitherClouds';
 import { navigate, saveDraft, type TripDraft } from './router';
 
 // Building blocks shared by the landing page and the inner pages.
@@ -329,18 +330,29 @@ export function Faq({ limit }: { limit?: number }) {
   );
 }
 
-export function CtaBand({ signedIn }: { signedIn: boolean }) {
+/** Closing block: dithered dusk clouds, handwritten headline, white card with the two actions. */
+export function ReadyToGo({ signedIn }: { signedIn: boolean }) {
   return (
-    <section className="s-cta">
-      <div className="s-wrap s-cta-row">
-        <div>
-          <h2>Travelling this winter?</h2>
-          <p>Add your connection now. We’ll stay quiet unless it’s at risk.</p>
+    <section className="s-ready">
+      <div className="s-wrap">
+        <div className="s-ready-art">
+          <DitherClouds palette="dusk" seed={9} density={0.38} />
+          <h2 className="s-hand">Ready to go?</h2>
+          <div className="s-ready-card">
+            <p>Add your connection in under a minute. We stay quiet unless it’s at risk.</p>
+            <div className="s-cta-pair">
+              <a className="s-btn s-btn-blue" href={signedIn ? '/#/journeys/new' : '/signup'}>
+                {signedIn ? 'Add a trip' : 'Start for free'}
+              </a>
+              <a className="s-btn s-btn-outline" href="/how-it-works">
+                How it works
+              </a>
+            </div>
+          </div>
         </div>
-        <a className="s-btn s-btn-white" href={signedIn ? '/#/journeys/new' : '/signup'}>
-          {signedIn ? 'Add a trip' : 'Create a free account'}
-        </a>
       </div>
     </section>
   );
 }
+
+export const CtaBand = ReadyToGo;

@@ -1,6 +1,10 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 // CSS first, in cascade order: base, journey, theme last.
+// Self-hosted fonts for the public site (no third-party font requests).
+import '@fontsource-variable/inter-tight';
+import '@fontsource/caveat/700.css';
+import '@fontsource/instrument-serif/400-italic.css';
 import './styles.css';
 import './journey/journey.css';
 import './theme.css';
