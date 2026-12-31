@@ -285,7 +285,11 @@ export function JourneyDetail({ id }: { id: string }) {
           </strong>
           <p className="small">
             Saved {istDateTime(j.chosenAlternative.chosenAt)} IST
-            {j.chosenAlternative.via === 'whatsapp' ? ' from your WhatsApp reply' : ' on this page'}
+            {j.chosenAlternative.via === 'whatsapp'
+              ? ' from your WhatsApp reply'
+              : j.chosenAlternative.via === 'telegram'
+                ? ' from your Telegram reply'
+                : ' on this page'}
             {replayClock ? ' (replay time)' : ''}. Fog Mode does not book: book it on IRCTC.
           </p>
         </div>

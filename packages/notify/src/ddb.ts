@@ -4,6 +4,7 @@ import { GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { NotifyDeps } from './dispatch.js';
 import type { NotifyProfile } from './recipients.js';
 import type { SlotStore } from './ratelimit.js';
+import { Keys } from '@fogmode/core';
 import { keys } from './whatsapp.js';
 
 export const OPTOUT_TTL_DAYS = 60;
@@ -31,6 +32,16 @@ export function ddbNotifyStore(ddb: DynamoDBDocumentClient, table: string, apiUr
           Item: { ...k, record: rec, ttl: Math.floor(Date.now() / 1000) + 30 * 86_400 },
         }),
       );
+    },
+    async isSuppressed(email: string) {
+      const r = await ddb.send(
+        new GetCommand({
+          TableName: table,
+          Key: Keys.emailSuppression(email),
+          ProjectionExpression: 'PK',
+        }),
+      );
+      return Boolean(r.Item);
     },
     async optOutUrl(sub: string, role: 'traveller' | 'family') {
       const token = randomBytes(18).toString('base64url');

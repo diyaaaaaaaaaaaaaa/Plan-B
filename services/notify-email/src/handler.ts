@@ -27,7 +27,7 @@ const deps = {
   now: () => new Date(),
   voiceNote: (e: AlertEvent) => ensureVoiceNote(e, voice),
   sendEmail: (to: string, r: Parameters<typeof sendSesEmail>[3]) =>
-    sendSesEmail(ses, env('SES_FROM'), to, r),
+    sendSesEmail(ses, env('SES_FROM'), to, r, process.env.SES_CONFIG_SET),
 };
 
 interface SnsEvent {

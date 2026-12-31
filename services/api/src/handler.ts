@@ -177,6 +177,16 @@ const account: AccountDeps = {
     return n;
   },
   getProfile: (sub) => store.getProfile(sub) as ReturnType<AccountDeps['getProfile']>,
+  async deleteTelegramLinks(sub, chats) {
+    for (const [who, chatId] of Object.entries(chats))
+      if (chatId)
+        await ddb.send(
+          new DeleteCommand({
+            TableName: TABLE,
+            Key: Keys.telegramChat(chatId, sub, who as 'self' | 'family'),
+          }),
+        );
+  },
   async deletePhoneLinks(sub, phones) {
     if (phones.self) {
       await ddb

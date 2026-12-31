@@ -2,10 +2,16 @@ import { randomInt } from 'node:crypto';
 import { normalizePhone } from '@fogmode/core';
 import {
   OPTIN_TTL_MS,
+  TELEGRAM_LINK_TTL_MS,
+  newTelegramLinkToken,
+  telegramStartLink,
   waLink,
   windowStatus,
+  type FamilyChannels,
   type ProfileFamilyContact,
   type OptinCode,
+  type TelegramChannel,
+  type TelegramLinkToken,
   type WhatsAppChannel,
   type Who,
 } from '@fogmode/notify';
@@ -13,7 +19,17 @@ import {
 export interface ProfileView {
   phone: string;
   whatsapp?: WhatsAppChannel;
+  telegram?: TelegramChannel;
   familyContact?: ProfileFamilyContact;
+}
+
+/** 3.2 Telegram linking. Optional so the WhatsApp routes work (and test) on their own. */
+export interface TelegramDeps {
+  /** Bot username without @; empty = Telegram not set up on this stage. */
+  bot: string;
+  putLinkToken(t: TelegramLinkToken): Promise<void>;
+  setTelegram(sub: string, who: Who, ch: TelegramChannel | null): Promise<void>;
+  deleteChatLink(chatId: string, sub: string, who: Who): Promise<void>;
 }
 
 export interface Store {
@@ -64,7 +80,32 @@ function channelView(ch: WhatsAppChannel | undefined, nowMs: number) {
   return { ...c, window: windowStatus(c, nowMs) };
 }
 
-export async function route(req: Req, store: Store, cfg: Config, now: Date): Promise<Res> {
+function telegramView(ch: TelegramChannel | undefined) {
+  return ch
+    ? { linked: true, optedIn: ch.optedIn, username: ch.username, linkedAt: ch.linkedAt }
+    : { linked: false, optedIn: false };
+}
+
+/** 3.4: only booleans for the known channels; absent keys keep their default (on). */
+function parseChannels(v: unknown): FamilyChannels | null | undefined {
+  if (v === undefined) return undefined;
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+  const out: FamilyChannels = {};
+  for (const [k, b] of Object.entries(v)) {
+    if (k !== 'email' && k !== 'whatsapp' && k !== 'telegram') return null;
+    if (typeof b !== 'boolean') return null;
+    out[k] = b;
+  }
+  return out;
+}
+
+export async function route(
+  req: Req,
+  store: Store,
+  cfg: Config,
+  now: Date,
+  tg?: TelegramDeps,
+): Promise<Res> {
   if (!req.sub) return json(401, { message: 'Unauthorized' });
   const sub = req.sub;
   const nowMs = now.getTime();
@@ -122,6 +163,36 @@ export async function route(req: Req, store: Store, cfg: Config, now: Date): Pro
     });
   }
 
+  if (req.routeKey === 'GET /telegram') {
+    return json(200, {
+      configured: Boolean(tg?.bot),
+      bot: tg?.bot || null,
+      self: telegramView(profile.telegram),
+      family: fam ? { name: fam.name, ...telegramView(fam.telegram) } : null,
+    });
+  }
+
+  if (req.routeKey === 'POST /telegram/link' || req.routeKey === 'DELETE /telegram') {
+    if (!tg?.bot) return json(503, { message: 'Telegram is not set up yet' });
+    if (who !== 'self' && who !== 'family') return bad('who must be "self" or "family"');
+    if (who === 'family' && !fam) return bad('Add a family contact first');
+    const current = who === 'self' ? profile.telegram : fam?.telegram;
+
+    if (req.routeKey === 'DELETE /telegram') {
+      if (current) await tg.deleteChatLink(current.chatId, sub, who);
+      await tg.setTelegram(sub, who, null);
+      return json(200, { ok: true });
+    }
+
+    // For the family contact this is the traveller confirming the contact agreed; the contact still has to
+    // open the link and press Start themselves before anything is sent to them.
+    if (body.consent !== true) return bad('consent must be true');
+    const token = newTelegramLinkToken();
+    const expiresAt = new Date(nowMs + TELEGRAM_LINK_TTL_MS).toISOString();
+    await tg.putLinkToken({ token, sub, who, expiresAt });
+    return json(200, { link: telegramStartLink(tg.bot, token), expiresAt });
+  }
+
   if (req.routeKey === 'PUT /family') {
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     if (!name || name.length > 60) return bad('Name is required (max 60 characters)');
@@ -137,6 +208,8 @@ export async function route(req: Req, store: Store, cfg: Config, now: Date): Pro
       if (!email || !EMAIL.test(email)) return bad('Email is not valid');
     }
     if (!phone && !email) return bad('Give a phone number or an email');
+    const channels = parseChannels(body.channels);
+    if (channels === null) return bad('channels must map email/whatsapp/telegram to true or false');
     if (phone && phone === normalizePhone(profile.phone))
       return bad("The family contact's phone must differ from yours");
     const samePhone = fam?.phone === phone;
@@ -144,12 +217,20 @@ export async function route(req: Req, store: Store, cfg: Config, now: Date): Pro
     const next: ProfileFamilyContact = { name, phone, email };
     // A new number has to opt in again; keep WhatsApp state only if the number is unchanged.
     if (samePhone && fam?.whatsapp) next.whatsapp = fam.whatsapp;
+    // Telegram is linked to the person: keep it while the name stays the same, else unlink.
+    if (fam?.telegram) {
+      if (fam.name.trim().toLowerCase() === name.toLowerCase()) next.telegram = fam.telegram;
+      else await tg?.deleteChatLink(fam.telegram.chatId, sub, 'family');
+    }
+    const ch = channels ?? fam?.channels;
+    if (ch && Object.keys(ch).length) next.channels = ch;
     await store.setFamily(sub, next);
     return json(200, next);
   }
 
   if (req.routeKey === 'DELETE /family') {
     if (fam?.phone) await store.deletePhoneLink(fam.phone, sub, 'family');
+    if (fam?.telegram) await tg?.deleteChatLink(fam.telegram.chatId, sub, 'family');
     await store.setFamily(sub, null);
     return json(200, { ok: true });
   }

@@ -74,7 +74,38 @@ Parameters:
     Default: ''
     Description: Email subscribed to the ops alarm topic (Lambda errors, throttles, notifier DLQ, poller lag, quota). Empty = no subscription
 
+  # --- Phase 3 parameters (alerts at about ₹0) ---
+  EmailDomain:
+    Type: String
+    Default: ''
+    Description: >-
+      3.1: domain to verify in SES with DKIM (e.g. fogmode.in). The DKIM CNAME records appear as stack outputs;
+      add them at your DNS provider. Empty = keep using the single verified sender address.
+  TelegramBotUsername:
+    Type: String
+    Default: ''
+    AllowedPattern: '^@?[A-Za-z0-9_]{0,32}$'
+    Description: 3.2 Telegram bot username from @BotFather (e.g. FogModeBot). Empty = Telegram linking switched off.
+  WhatsAppProvider:
+    Type: String
+    AllowedValues: [twilio, meta]
+    Default: twilio
+    Description: 3.3 who sends WhatsApp alerts. meta = WhatsApp Cloud API (needs META_* settings and SSM meta/*).
+  MetaPhoneNumberId:
+    Type: String
+    Default: ''
+    Description: 3.3 WhatsApp Cloud API phone number ID (Meta app > WhatsApp > API setup)
+  MetaTemplateName:
+    Type: String
+    Default: fogmode_alert
+    Description: 3.3 approved utility template with two body variables ({{1}} headline, {{2}} details)
+  MetaTemplateLanguage:
+    Type: String
+    Default: en
+    Description: 3.3 language code of that template
+
 Conditions:
+  HasEmailDomain: !Not [!Equals [!Ref EmailDomain, '']]
   MakeBudget: !Equals [!Ref CreateBudget, 'true']
   HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
   RecorderOn: !Equals [!Ref RecorderEnabled, 'true']
@@ -547,9 +578,19 @@ Resources:
         Variables:
           TWILIO_SENDER: !Ref TwilioSender
           WA_JOIN_PHRASE: !Ref WhatsAppJoinPhrase
+          TELEGRAM_BOT_USERNAME: !Ref TelegramBotUsername
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Table }
       Events:
+        GetTelegram:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /telegram, Method: GET }
+        LinkTelegram:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /telegram/link, Method: POST }
+        UnlinkTelegram:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /telegram, Method: DELETE }
         GetWhatsApp:
           Type: HttpApi
           Properties: { ApiId: !Ref Api, Path: /whatsapp, Method: GET }
@@ -582,12 +623,15 @@ Resources:
         Variables:
           TWILIO_SENDER: !Ref TwilioSender
           JOURNEYS_NAME: !Ref JourneysFunction # A7: option replies are handed to the journeys function
+          META_PHONE_NUMBER_ID: !Ref MetaPhoneNumberId
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Table }
         - Statement:
             - Effect: Allow
               Action: ssm:GetParameter
-              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/twilio/*
+              Resource:
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/twilio/*
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/meta/*
             - Effect: Allow
               Action: lambda:InvokeFunction
               Resource: !GetAtt JourneysFunction.Arn
@@ -600,6 +644,23 @@ Resources:
             Method: POST
             Auth:
               Authorizer: NONE # Twilio can't send a JWT; X-Twilio-Signature is checked in the handler
+        # 3.3: Meta WhatsApp Cloud API webhook (GET = verify handshake, POST = signed messages)
+        MetaVerify:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /whatsapp/meta
+            Method: GET
+            Auth:
+              Authorizer: NONE # hub.verify_token is checked in the handler
+        MetaInbound:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /whatsapp/meta
+            Method: POST
+            Auth:
+              Authorizer: NONE # X-Hub-Signature-256 is checked in the handler
 
   TwilioInboundLogGroup:
     Type: AWS::Logs::LogGroup
@@ -621,6 +682,7 @@ Resources:
         Variables:
           SES_FROM: !Ref SesSenderEmail
           API_URL: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com
+          SES_CONFIG_SET: !Ref SesConfigSet
           WHATSAPP_MODE: !Ref WhatsAppMode
           TWILIO_SENDER: !Ref TwilioSender
           WA_JOIN_PHRASE: !Ref WhatsAppJoinPhrase
@@ -637,6 +699,10 @@ Resources:
               Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*
               Condition:
                 StringEquals: { 'ses:FromAddress': !Ref SesSenderEmail }
+        - Statement:
+            - Effect: Allow
+              Action: ses:SendEmail
+              Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${SesConfigSet}
       Events:
         Alert:
           Type: SNS
@@ -659,15 +725,20 @@ Resources:
       Handler: handler.handler
       # 2.5: an alert that still fails after Lambda's 2 async retries lands in the DLQ instead of vanishing.
       DeadLetterQueue: { Type: SQS, TargetArn: !GetAtt NotifyDLQ.Arn }
-      Timeout: 120 # waits for Twilio's 1 message / 3 s slots
+      Timeout: 120 # waits for Twilio's 1 message / 3 s slots (none with Meta)
       Environment:
         Variables:
           SES_FROM: !Ref SesSenderEmail
           API_URL: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com
+          SES_CONFIG_SET: !Ref SesConfigSet
           WHATSAPP_MODE: !Ref WhatsAppMode
           TWILIO_SENDER: !Ref TwilioSender
           WA_JOIN_PHRASE: !Ref WhatsAppJoinPhrase
           WHATSAPP_CONTENT_SID: !Ref WhatsAppContentSid
+          WHATSAPP_PROVIDER: !Ref WhatsAppProvider
+          META_PHONE_NUMBER_ID: !Ref MetaPhoneNumberId
+          META_TEMPLATE_NAME: !Ref MetaTemplateName
+          META_TEMPLATE_LANGUAGE: !Ref MetaTemplateLanguage
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Table }
         - S3CrudPolicy: { BucketName: !Ref Bucket } # voice notes under voice/
@@ -683,8 +754,14 @@ Resources:
                 StringEquals: { 'ses:FromAddress': !Ref SesSenderEmail }
         - Statement:
             - Effect: Allow
+              Action: ses:SendEmail
+              Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${SesConfigSet}
+        - Statement:
+            - Effect: Allow
               Action: ssm:GetParameter
-              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/twilio/*
+              Resource:
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/twilio/*
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/meta/*
       Events:
         Alert:
           Type: SNS
@@ -726,6 +803,135 @@ Resources:
     Properties:
       LogGroupName: !Sub /aws/lambda/${NotifyPushFunction}
       RetentionInDays: 14
+
+  # 3.2: Telegram, free. Bot token and webhook secret in SSM <prefix>/telegram/* (scripts/telegram-setup.mjs).
+  NotifyTelegramFunction:
+    Type: AWS::Serverless::Function
+    # Bundled by `npm run bundle` (workspace imports); no BuildMethod.
+    Properties:
+      CodeUri: ../.build/notify-telegram/
+      Handler: handler.handler
+      Timeout: 30
+      DeadLetterQueue: { Type: SQS, TargetArn: !GetAtt NotifyDLQ.Arn }
+      Environment:
+        Variables:
+          API_URL: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/telegram/*
+      Events:
+        Alert:
+          Type: SNS
+          Properties:
+            Topic: !Ref AlertTopic
+            RedrivePolicy: { deadLetterTargetArn: !GetAtt NotifyDLQ.Arn }
+
+  NotifyTelegramLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${NotifyTelegramFunction}
+      RetentionInDays: 14
+
+  TelegramInboundFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../.build/telegram-inbound/
+      Handler: handler.handler
+      Timeout: 15
+      Environment:
+        Variables:
+          JOURNEYS_NAME: !Ref JourneysFunction # option replies, as for WhatsApp (A7)
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/telegram/*
+            - Effect: Allow
+              Action: lambda:InvokeFunction
+              Resource: !GetAtt JourneysFunction.Arn
+      Events:
+        Webhook:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /telegram/webhook
+            Method: POST
+            Auth:
+              Authorizer: NONE # Telegram sends X-Telegram-Bot-Api-Secret-Token, checked in the handler
+
+  TelegramInboundLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${TelegramInboundFunction}
+      RetentionInDays: 14
+
+  # 3.1: SES bounces and complaints -> SNS -> ses-feedback -> SUPPRESS#<email> (checked before every send).
+  SesConfigSet:
+    Type: AWS::SES::ConfigurationSet
+    Properties:
+      Name: !Sub fogmode-${Stage}
+
+  SesFeedbackTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub fogmode-${Stage}-ses-feedback
+
+  SesFeedbackTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref SesFeedbackTopic]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ses.amazonaws.com }
+            Action: sns:Publish
+            Resource: !Ref SesFeedbackTopic
+            Condition:
+              StringEquals: { 'AWS:SourceAccount': !Ref AWS::AccountId }
+
+  SesFeedbackDestination:
+    Type: AWS::SES::ConfigurationSetEventDestination
+    DependsOn: SesFeedbackTopicPolicy
+    Properties:
+      ConfigurationSetName: !Ref SesConfigSet
+      EventDestination:
+        Name: bounces-and-complaints
+        Enabled: true
+        MatchingEventTypes: [bounce, complaint]
+        SnsDestination: { TopicARN: !Ref SesFeedbackTopic }
+
+  SesFeedbackFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../.build/ses-feedback/
+      Handler: handler.handler
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+      Events:
+        Feedback:
+          Type: SNS
+          Properties:
+            Topic: !Ref SesFeedbackTopic
+
+  SesFeedbackLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${SesFeedbackFunction}
+      RetentionInDays: 14
+
+  # 3.1: the domain identity with Easy DKIM; mail sent from it uses the configuration set by default.
+  SesDomainIdentity:
+    Type: AWS::SES::EmailIdentity
+    Condition: HasEmailDomain
+    Properties:
+      EmailIdentity: !Ref EmailDomain
+      DkimSigningAttributes: { NextSigningKeyLength: RSA_2048_BIT }
+      ConfigurationSetAttributes: { ConfigurationSetName: !Ref SesConfigSet }
 
   EmailOptOutFunction:
     Type: AWS::Serverless::Function
@@ -873,6 +1079,21 @@ Resources:
       TreatMissingData: notBreaching
       AlarmActions: [!Ref OpsAlarmTopic]
 
+  NotifyTelegramErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub fogmode-${Stage}-notify-telegram-errors
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref NotifyTelegramFunction }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OpsAlarmTopic]
+
   JourneysErrorsAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
@@ -982,6 +1203,25 @@ Outputs:
   TwilioWebhookUrl:
     Description: Paste into Twilio Console > Try out WhatsApp > Inbound > Auto-Reply > Custom
     Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com/twilio/inbound
+  TelegramWebhookUrl:
+    Description: 3.2 register with scripts/telegram-setup.mjs (sets the secret header too)
+    Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com/telegram/webhook
+  MetaWebhookUrl:
+    Description: 3.3 paste into Meta app > WhatsApp > Configuration > Webhook (verify token = SSM meta/verifyToken)
+    Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com/whatsapp/meta
+  SesConfigurationSet:
+    Description: 3.1 SES configuration set that publishes bounces and complaints
+    Value: !Ref SesConfigSet
+  DkimRecord1:
+    Condition: HasEmailDomain
+    Description: 3.1 add as CNAME at your DNS provider
+    Value: !Sub '${SesDomainIdentity.DkimDNSTokenName1} CNAME ${SesDomainIdentity.DkimDNSTokenValue1}'
+  DkimRecord2:
+    Condition: HasEmailDomain
+    Value: !Sub '${SesDomainIdentity.DkimDNSTokenName2} CNAME ${SesDomainIdentity.DkimDNSTokenValue2}'
+  DkimRecord3:
+    Condition: HasEmailDomain
+    Value: !Sub '${SesDomainIdentity.DkimDNSTokenName3} CNAME ${SesDomainIdentity.DkimDNSTokenValue3}'
   NotifyDLQUrl:
     Description: Undeliverable alerts. Inspect, fix, then redrive from the SQS console (Phase 2.5)
     Value: !Ref NotifyDLQ

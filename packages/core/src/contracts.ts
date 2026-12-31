@@ -26,8 +26,11 @@ export type ReplaySpeed = 1 | 10 | 60;
 export const REPLAY_SPEEDS: readonly ReplaySpeed[] = [1, 10, 60];
 export type Channel = 'whatsapp' | 'email';
 export const CHANNELS: readonly Channel[] = ['whatsapp', 'email'];
-/** Channels a NOTIFY# record can be for. Push (1.5) is traveller-only and needs no opt-in code, so it is not a Channel. */
-export type NotifyChannel = Channel | 'push';
+/**
+ * Channels a NOTIFY# record can be for. Push (1.5) and Telegram (3.2) are linked from the profile, not by the
+ * journey's opt-in codes, so they are not a Channel.
+ */
+export type NotifyChannel = Channel | 'push' | 'telegram';
 export type OptInStatus = 'not-requested' | 'pending' | 'verified' | 'opted-out';
 export const DEFAULT_MIN_TRANSFER_MIN = 30;
 
@@ -83,7 +86,7 @@ export interface ChosenAlternative {
   option: number;
   trainNo: string;
   chosenAt: IsoTime;
-  via: 'web' | 'whatsapp';
+  via: 'web' | 'whatsapp' | 'telegram';
 }
 
 export interface Journey {
@@ -243,7 +246,9 @@ export type SkipReason =
   | 'no_address'
   | 'rate_limited'
   /** Push: the traveller has no browser subscribed. */
-  | 'no_subscription';
+  | 'no_subscription'
+  /** Email: the address bounced permanently or marked us as spam (3.1). */
+  | 'suppressed';
 
 /** One NOTIFY# item per attempted send. A skipped WhatsApp alert must be followed by an email. */
 export interface NotifyRecord {
@@ -265,7 +270,7 @@ export interface ChooseAlternativeCommand {
   journeyId?: string;
   userSub: string;
   option: number;
-  via: 'web' | 'whatsapp';
+  via: 'web' | 'whatsapp' | 'telegram';
 }
 
 export interface ChooseAlternativeResult {
@@ -397,6 +402,18 @@ export const Keys = {
   }),
   /** One browser's web-push subscription (1.5); id = hash of the endpoint. */
   pushSubscription: (sub: string, id: string): Key => ({ PK: `USER#${sub}`, SK: `PUSH#${id}` }),
+  /** One-time Telegram deep-link token -> user or family contact (3.2); TTL 1 day. */
+  telegramLink: (token: string): Key => ({ PK: `TGLINK#${token}`, SK: 'PENDING' }),
+  /** Maps a Telegram chat to an account it is linked for (as traveller or family contact). */
+  telegramChat: (chatId: string, sub: string, who: 'self' | 'family'): Key => ({
+    PK: `TGCHAT#${chatId}`,
+    SK: `LINK#${sub}#${who}`,
+  }),
+  /** An email address SES reported as a permanent bounce or a complaint (3.1). Lower-cased. */
+  emailSuppression: (email: string): Key => ({
+    PK: `SUPPRESS#${email.trim().toLowerCase()}`,
+    SK: 'EMAIL',
+  }),
   /** Prefix of every item of one journey (Query PK = this). */
   journeyPartition: (id: string): string => `JOURNEY#${id}`,
 } as const;

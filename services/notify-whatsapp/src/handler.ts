@@ -12,9 +12,8 @@ import {
   notifyWhatsApp,
   reserveSlot,
   sendSesEmail,
-  sendWhatsApp,
+  whatsappProvider,
   type Rendered,
-  type TwilioCreds,
   type WhatsAppMode,
 } from '@fogmode/notify';
 
@@ -26,48 +25,39 @@ const ses = new SESv2Client({});
 const voice = awsVoiceDeps(env('BUCKET_NAME'));
 const ssm = new SSMClient({});
 const mode = env('WHATSAPP_MODE') as WhatsAppMode;
-const contentSid = process.env.WHATSAPP_CONTENT_SID ?? '';
 const cfg = { mode, sender: env('TWILIO_SENDER'), joinPhrase: env('WA_JOIN_PHRASE') };
-let creds: TwilioCreds | undefined;
 
-async function twilioCreds(): Promise<TwilioCreds> {
-  if (!creds) {
-    const get = async (n: string) =>
-      (
-        await ssm.send(
-          new GetParameterCommand({
-            Name: `${env('SSM_PREFIX')}/twilio/${n}`,
-            WithDecryption: true,
-          }),
-        )
-      ).Parameter!.Value!;
-    creds = { accountSid: await get('accountSid'), authToken: await get('authToken') };
-  }
-  return creds;
-}
+// 3.3: Twilio (default) or Meta's Cloud API, chosen by WHATSAPP_PROVIDER.
+const wa = whatsappProvider({
+  provider: process.env.WHATSAPP_PROVIDER,
+  twilioSender: cfg.sender,
+  twilioContentSid: process.env.WHATSAPP_CONTENT_SID ?? '',
+  metaPhoneNumberId: process.env.META_PHONE_NUMBER_ID ?? '',
+  metaTemplateName: process.env.META_TEMPLATE_NAME ?? 'fogmode_alert',
+  metaTemplateLanguage: process.env.META_TEMPLATE_LANGUAGE ?? 'en',
+  secret: async (name) =>
+    (
+      await ssm.send(
+        new GetParameterCommand({ Name: `${env('SSM_PREFIX')}/${name}`, WithDecryption: true }),
+      )
+    ).Parameter!.Value!,
+});
 
 const slots = ddbSlotStore(ddb, env('TABLE_NAME'));
 const deps = {
   ...ddbNotifyStore(ddb, env('TABLE_NAME'), env('API_URL')),
   now: () => new Date(),
-  sendEmail: (to: string, r: Rendered) => sendSesEmail(ses, env('SES_FROM'), to, r),
-  async sendWhatsApp(to: string, r: Rendered) {
-    if (mode === 'template' && !contentSid)
-      throw new Error('No WhatsApp Content template configured');
-    return sendWhatsApp(
-      await twilioCreds(),
-      cfg.sender,
-      to,
-      mode === 'template' ? { contentSid, contentVariables: r.vars } : { body: r.short },
-    );
-  },
+  sendEmail: (to: string, r: Rendered) =>
+    sendSesEmail(ses, env('SES_FROM'), to, r, process.env.SES_CONFIG_SET),
+  sendWhatsApp: (to: string, r: Rendered) =>
+    mode === 'template' ? wa.sendTemplate(to, r) : wa.sendText(to, r.short),
   voiceNote: (e: AlertEvent) => ensureVoiceNote(e, voice),
   async sendWhatsAppVoice(to: string, oggKey: string) {
-    // Twilio fetches the media soon after the send; one hour is ample.
-    const mediaUrl = await voiceUrl(env('BUCKET_NAME'), oggKey, 3600);
-    return sendWhatsApp(await twilioCreds(), cfg.sender, to, { mediaUrl });
+    // The provider fetches the media soon after the send; one hour is ample.
+    return wa.sendAudio(to, await voiceUrl(env('BUCKET_NAME'), oggKey, 3600));
   },
   async waitForSlot() {
+    if (!wa.rateLimited) return;
     const wait = await reserveSlot(slots, Date.now());
     if (wait > 0) await new Promise((res) => setTimeout(res, wait));
   },
@@ -86,6 +76,7 @@ export async function handler(event: SnsEvent) {
         JSON.stringify({
           msg: 'notify',
           channel: r.channel,
+          provider: wa.name,
           role: r.recipientRole,
           status: r.status,
           skipReason: r.skipReason,

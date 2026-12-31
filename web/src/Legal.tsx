@@ -1,6 +1,6 @@
 // 1.6 legal pages. Plain-language first drafts written for a free beta: have them reviewed before launch.
 const CONTACT = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined) || '';
-const UPDATED = '22 December 2026';
+const UPDATED = '31 December 2026';
 
 function Contact() {
   return CONTACT ? (
@@ -36,7 +36,7 @@ export function Privacy() {
         <li>
           <strong>Alert settings and history:</strong> which channels you turned on (email,
           WhatsApp, phone notifications), when each alert was sent and whether it arrived. Your
-          WhatsApp replies (for example "1" to choose a Plan B).
+          WhatsApp and Telegram replies (for example "1" to choose a Plan B).
         </li>
         <li>
           <strong>A family contact, if you add one:</strong> their name, mobile number and email,
@@ -46,6 +46,10 @@ export function Privacy() {
         <li>
           <strong>Phone notifications:</strong> the address your browser gives us for sending
           notifications to that device.
+        </li>
+        <li>
+          <strong>Telegram, if you connect it:</strong> your Telegram chat number and username, for
+          you or for your family contact once they press Start.
         </li>
       </ul>
       <p>
@@ -57,7 +61,8 @@ export function Privacy() {
       <ul>
         <li>Amazon Web Services (Mumbai region): storage, sign-in, email (SES) and voice notes.</li>
         <li>Vercel: serves the web app.</li>
-        <li>Twilio / Meta: deliver WhatsApp messages, if you turn WhatsApp on.</li>
+        <li>Twilio or Meta: deliver WhatsApp messages, if you turn WhatsApp on.</li>
+        <li>Telegram: delivers messages, if you connect Telegram.</li>
         <li>
           Your browser's push service (Google, Apple or Mozilla): delivers phone notifications, if
           you turn them on.
@@ -77,7 +82,7 @@ export function Privacy() {
       <p>
         Under India's Digital Personal Data Protection Act, 2023 you can ask what we hold, correct
         it, withdraw consent and have it erased. You can turn off any alert channel in your profile,
-        stop WhatsApp by sending STOP, and stop emails with the link in each email.
+        stop WhatsApp or Telegram by sending STOP, and stop emails with the link in each email.
       </p>
       <p>
         <strong>Delete my account</strong> (in your profile) removes your account, all your

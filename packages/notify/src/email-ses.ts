@@ -7,10 +7,13 @@ export async function sendSesEmail(
   from: string,
   to: string,
   r: Rendered,
+  /** 3.1: the configuration set that publishes bounces and complaints. */
+  configurationSet?: string,
 ): Promise<string> {
   const out = await ses.send(
     new SendEmailCommand({
       FromEmailAddress: from,
+      ...(configurationSet ? { ConfigurationSetName: configurationSet } : {}),
       Destination: { ToAddresses: [to] },
       Content: {
         Simple: {

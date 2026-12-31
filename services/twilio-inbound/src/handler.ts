@@ -12,13 +12,13 @@ import {
   isValidTwilioSignature,
   keys,
   phoneFromAddress,
-  sendWhatsApp,
+  whatsappProvider,
   type OptinCode,
-  type TwilioCreds,
   type WhatsAppChannel,
 } from '@fogmode/notify';
 import { lambdaChooser } from './chooser.js';
 import { handleInbound, type Link, type Store } from './commands.js';
+import { handleMeta } from './meta.js';
 import { formParams, publicUrl, type InboundEvent } from './request.js';
 
 const TABLE = process.env.TABLE_NAME!;
@@ -26,20 +26,32 @@ const SENDER = process.env.TWILIO_SENDER!;
 const SSM_PREFIX = process.env.SSM_PREFIX!;
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const ssm = new SSMClient({});
-let creds: TwilioCreds | undefined;
+const secrets = new Map<string, Promise<string>>();
 
-async function twilioCreds(): Promise<TwilioCreds> {
-  if (!creds) {
-    const get = async (n: string) =>
-      (
-        await ssm.send(
-          new GetParameterCommand({ Name: `${SSM_PREFIX}/twilio/${n}`, WithDecryption: true }),
-        )
-      ).Parameter!.Value!;
-    creds = { accountSid: await get('accountSid'), authToken: await get('authToken') };
+/** SSM SecureString under the stage prefix, cached for the life of the container. */
+function secret(name: string): Promise<string> {
+  let p = secrets.get(name);
+  if (!p) {
+    p = ssm
+      .send(new GetParameterCommand({ Name: `${SSM_PREFIX}/${name}`, WithDecryption: true }))
+      .then((r) => r.Parameter!.Value!);
+    p.catch(() => secrets.delete(name));
+    secrets.set(name, p);
   }
-  return creds;
+  return p;
 }
+
+const providerSettings = {
+  twilioSender: SENDER,
+  twilioContentSid: '',
+  metaPhoneNumberId: process.env.META_PHONE_NUMBER_ID ?? '',
+  metaTemplateName: '',
+  metaTemplateLanguage: 'en',
+  secret,
+};
+// Replies go back through whichever provider the message came in on.
+const twilio = whatsappProvider({ ...providerSettings, provider: 'twilio' });
+const meta = () => whatsappProvider({ ...providerSettings, provider: 'meta' });
 
 const channelPath = (who: Link['who']) => (who === 'self' ? 'whatsapp' : 'familyContact.whatsapp');
 
@@ -108,8 +120,20 @@ const chooser = process.env.JOURNEYS_NAME ? lambdaChooser(process.env.JOURNEYS_N
 const ok = { statusCode: 200, headers: { 'content-type': 'text/xml' }, body: '<Response/>' };
 
 export async function handler(event: InboundEvent) {
+  // 3.3: Meta Cloud API webhook (GET handshake + signed POSTs).
+  if (event.rawPath.endsWith('/whatsapp/meta'))
+    return handleMeta(event, {
+      appSecret: () => secret('meta/appSecret'),
+      verifyToken: () => secret('meta/verifyToken'),
+      handle: (phone, text) => handleInbound(phone, text, new Date(), store, chooser),
+      reply: async (phone, text) => {
+        const id = await meta().sendText(phone, text);
+        console.log(JSON.stringify({ msg: 'inbound_reply_sent', provider: 'meta', id }));
+      },
+    });
+
   const params = formParams(event);
-  const { authToken } = await twilioCreds();
+  const authToken = await secret('twilio/authToken');
   if (
     !isValidTwilioSignature(
       authToken,
@@ -130,7 +154,7 @@ export async function handler(event: InboundEvent) {
   if (reply) {
     // The "Try out WhatsApp" flow does not accept TwiML replies, so replies go through the REST API.
     try {
-      const sid = await sendWhatsApp(await twilioCreds(), SENDER, phone, reply);
+      const sid = await twilio.sendText(phone, reply);
       console.log(JSON.stringify({ msg: 'inbound_reply_sent', sid }));
     } catch (e) {
       console.error(JSON.stringify({ msg: 'inbound_reply_failed', error: (e as Error).message }));

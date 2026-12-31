@@ -6,8 +6,9 @@ import {
   PutCommand,
   UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
+import { Keys } from '@fogmode/core';
 import { keys } from '@fogmode/notify';
-import { route, type ProfileView, type Store } from './routes.js';
+import { route, type ProfileView, type Store, type TelegramDeps } from './routes.js';
 
 const TABLE = process.env.TABLE_NAME!;
 const cfg = { sender: process.env.TWILIO_SENDER!, joinPhrase: process.env.WA_JOIN_PHRASE! };
@@ -65,6 +66,41 @@ const store: Store = {
   },
 };
 
+// 3.2: Telegram linking (bot username empty = not set up on this stage).
+const tg: TelegramDeps = {
+  bot: (process.env.TELEGRAM_BOT_USERNAME ?? '').replace(/^@/, ''),
+  async putLinkToken(t) {
+    await ddb.send(
+      new PutCommand({
+        TableName: TABLE,
+        Item: {
+          ...Keys.telegramLink(t.token),
+          ...t,
+          ttl: Math.floor(Date.parse(t.expiresAt) / 1000),
+        },
+      }),
+    );
+  },
+  async setTelegram(sub, who, ch) {
+    const path = who === 'self' ? 'telegram' : 'familyContact.telegram';
+    await ddb.send(
+      new UpdateCommand({
+        TableName: TABLE,
+        Key: keys.profile(sub),
+        UpdateExpression: ch ? `SET ${path} = :c` : `REMOVE ${path}`,
+        ConditionExpression:
+          who === 'self' ? 'attribute_exists(PK)' : 'attribute_exists(familyContact)',
+        ExpressionAttributeValues: ch ? { ':c': ch } : undefined,
+      }),
+    );
+  },
+  async deleteChatLink(chatId, sub, who) {
+    await ddb.send(
+      new DeleteCommand({ TableName: TABLE, Key: Keys.telegramChat(chatId, sub, who) }),
+    );
+  },
+};
+
 interface HttpEvent {
   routeKey: string;
   body?: string;
@@ -78,6 +114,7 @@ export async function handler(event: HttpEvent) {
     store,
     cfg,
     new Date(),
+    tg,
   );
   return { ...res, headers: { 'content-type': 'application/json' } };
 }

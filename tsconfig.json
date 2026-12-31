@@ -48,6 +48,15 @@
     },
     {
       "path": "services/notify-push"
+    },
+    {
+      "path": "services/notify-telegram"
+    },
+    {
+      "path": "services/telegram-inbound"
+    },
+    {
+      "path": "services/ses-feedback"
     }
   ]
 }

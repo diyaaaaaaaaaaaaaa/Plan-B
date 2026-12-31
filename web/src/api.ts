@@ -7,6 +7,8 @@ export interface Profile {
   whatsappAlerts: boolean;
   /** Absent on profiles made before web push = on. */
   pushAlerts?: boolean;
+  /** 3.4: alerts to the linked Telegram chat. Absent = on. */
+  telegramAlerts?: boolean;
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -23,7 +25,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export const getProfile = () => call<Profile>('GET', '/profile');
 export const saveProfile = (
-  p: Pick<Profile, 'emailAlerts' | 'whatsappAlerts'> & Pick<Partial<Profile>, 'pushAlerts'>,
+  p: Pick<Profile, 'emailAlerts' | 'whatsappAlerts'> &
+    Pick<Partial<Profile>, 'pushAlerts' | 'telegramAlerts'>,
 ) => call<Profile>('PUT', '/profile', p);
 
 // 1.5 web push
@@ -46,11 +49,18 @@ export interface Channel {
   lastInboundAt?: string;
   window: { open: boolean; closesAt?: string };
 }
+/** 3.4: which channels the family contact gets alerts on (absent = on). */
+export interface FamilyChannels {
+  email?: boolean;
+  whatsapp?: boolean;
+  telegram?: boolean;
+}
 export interface Family {
   name: string;
   phone?: string;
   email?: string;
   whatsapp: Channel;
+  channels?: FamilyChannels;
 }
 export interface WhatsAppState {
   sender: string;
@@ -72,6 +82,28 @@ export const getWhatsApp = () => call<WhatsAppState>('GET', '/whatsapp');
 export const requestOptin = (who: Who) =>
   call<OptinCode>('POST', '/whatsapp/optin', { who, consent: true });
 export const optOut = (who: Who) => call<{ ok: true }>('POST', '/whatsapp/optout', { who });
-export const saveFamily = (f: { name: string; phone: string; email: string }) =>
-  call<Family>('PUT', '/family', f);
+export const saveFamily = (f: {
+  name: string;
+  phone: string;
+  email: string;
+  channels?: FamilyChannels;
+}) => call<Family>('PUT', '/family', f);
 export const deleteFamily = () => call<{ ok: true }>('DELETE', '/family');
+
+// 3.2 Telegram
+export interface TelegramLinkState {
+  linked: boolean;
+  optedIn: boolean;
+  username?: string;
+  linkedAt?: string;
+}
+export interface TelegramState {
+  configured: boolean;
+  bot: string | null;
+  self: TelegramLinkState;
+  family: (TelegramLinkState & { name: string }) | null;
+}
+export const getTelegram = () => call<TelegramState>('GET', '/telegram');
+export const linkTelegram = (who: Who) =>
+  call<{ link: string; expiresAt: string }>('POST', '/telegram/link', { who, consent: true });
+export const unlinkTelegram = (who: Who) => call<{ ok: true }>('DELETE', '/telegram', { who });

@@ -22,6 +22,9 @@ const FUNCTIONS = [
   { name: 'notify-push', entry: 'services/notify-push/src/handler.ts' },
   { name: 'email-optout', entry: 'services/email-optout/src/handler.ts' },
   { name: 'voice-notes', entry: 'services/voice-notes/src/handler.ts' },
+  { name: 'notify-telegram', entry: 'services/notify-telegram/src/handler.ts' },
+  { name: 'telegram-inbound', entry: 'services/telegram-inbound/src/handler.ts' },
+  { name: 'ses-feedback', entry: 'services/ses-feedback/src/handler.ts' },
 ];
 
 for (const { name, entry } of FUNCTIONS) {

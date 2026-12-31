@@ -9,8 +9,13 @@ function fakeAccount() {
     deleteJourneyItems: async (id) => (calls.push(`items:${id}`), 5),
     deleteSchedule: async (id) => void calls.push(`schedule:${id}`),
     deleteVoiceNotes: async (id) => (calls.push(`voice:${id}`), 2),
-    getProfile: async () => ({ phone: '+919876543210', familyContact: { phone: '+919811111111' } }),
+    getProfile: async () => ({
+      phone: '+919876543210',
+      telegram: { chatId: '555' },
+      familyContact: { phone: '+919811111111', telegram: { chatId: '777' } },
+    }),
     deletePhoneLinks: async (_s, p) => void calls.push(`phones:${p.self},${p.family}`),
+    deleteTelegramLinks: async (_s, c) => void calls.push(`telegram:${c.self},${c.family}`),
     deleteUserItems: async (sub) => (calls.push(`user:${sub}`), 3),
     deleteLogin: async (u) => void calls.push(`login:${u}`),
   };
@@ -33,6 +38,7 @@ describe('delete my account (1.7)', () => {
       'voice:j2',
       'items:j2',
       'phones:+919876543210,+919811111111',
+      'telegram:555,777',
       'user:u1',
       'login:cog-u1',
     ]);

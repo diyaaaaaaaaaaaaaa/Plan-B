@@ -1,11 +1,19 @@
 import type { AlertEvent, AlertRecipient, Channel, SkipReason } from '@fogmode/core';
-import { windowStatus, type ProfileFamilyContact, type WhatsAppChannel } from './whatsapp.js';
+import {
+  windowStatus,
+  type ProfileFamilyContact,
+  type TelegramChannel,
+  type WhatsAppChannel,
+} from './whatsapp.js';
 
 /** The parts of the traveller's PROFILE item the notifiers need. */
 export interface NotifyProfile {
   emailAlerts?: boolean;
   whatsappAlerts?: boolean;
+  /** 3.4: Telegram alerts for the traveller. Absent = on (only matters once a chat is linked). */
+  telegramAlerts?: boolean;
   whatsapp?: WhatsAppChannel;
+  telegram?: TelegramChannel;
   familyContact?: ProfileFamilyContact & { emailOptedOut?: boolean };
 }
 
@@ -14,8 +22,9 @@ export interface Target {
   name?: string;
   email?: string;
   phone?: string;
-  wants: Record<Channel, boolean>;
+  wants: Record<Channel | 'telegram', boolean>;
   whatsapp?: WhatsAppChannel;
+  telegram?: TelegramChannel;
   /** Unsubscribed via the email link: never email, not even as a WhatsApp fallback. */
   emailOptedOut: boolean;
 }
@@ -37,8 +46,9 @@ export function targets(e: AlertEvent, profile: NotifyProfile | undefined): Targ
       name: t.name,
       email: t.email,
       phone: t.phone,
-      wants: t.channels,
+      wants: { ...t.channels, telegram: profile?.telegramAlerts !== false },
       whatsapp: profile?.whatsapp,
+      telegram: profile?.telegram,
       emailOptedOut: profile?.emailAlerts === false,
     });
   if (e.mode === 'replay') return out;
@@ -49,8 +59,14 @@ export function targets(e: AlertEvent, profile: NotifyProfile | undefined): Targ
       name: fc.name,
       email: fc.email,
       phone: fc.phone,
-      wants: { email: Boolean(fc.email) && !fc.emailOptedOut, whatsapp: Boolean(fc.phone) },
+      // 3.4: the traveller can switch each of the family contact's channels off.
+      wants: {
+        email: Boolean(fc.email) && !fc.emailOptedOut && fc.channels?.email !== false,
+        whatsapp: Boolean(fc.phone) && fc.channels?.whatsapp !== false,
+        telegram: fc.channels?.telegram !== false,
+      },
       whatsapp: fc.whatsapp,
+      telegram: fc.telegram,
       emailOptedOut: Boolean(fc.emailOptedOut),
     });
   } else {
@@ -62,7 +78,7 @@ export function targets(e: AlertEvent, profile: NotifyProfile | undefined): Targ
         name: f.name,
         email: f.email,
         phone: f.phone,
-        wants: f.channels,
+        wants: { ...f.channels, telegram: false },
         emailOptedOut: false,
       });
   }
@@ -76,6 +92,13 @@ export function whatsappDecision(t: Target, mode: WhatsAppMode, nowMs: number): 
   // Templates may be sent outside the 24 h window; free-form messages may not.
   if (mode === 'freeform' && !windowStatus(t.whatsapp, nowMs).open)
     return { send: false, reason: 'whatsapp_skipped_window_closed' };
+  return { send: true };
+}
+
+export function telegramDecision(t: Target): Decision {
+  if (!t.wants.telegram) return { send: false, reason: 'channel_disabled' };
+  if (!t.telegram?.chatId) return { send: false, reason: 'not_opted_in' };
+  if (!t.telegram.optedIn) return { send: false, reason: 'channel_disabled' };
   return { send: true };
 }
 

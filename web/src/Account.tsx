@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { deleteMe, getProfile, saveProfile, type Profile } from './api';
 import { WhatsAppPanels } from './WhatsApp';
+import { TelegramConnect } from './Telegram';
 import { disablePush, enablePush, pushState, type PushState } from './push';
 
 /** 1.5: phone notifications for this device. */
@@ -150,10 +151,12 @@ export function ProfilePage({
   useEffect(() => {
     run(async () => setP(await getProfile()));
   }, []);
-  const toggle = (k: 'emailAlerts' | 'whatsappAlerts') => (e: { target: { checked: boolean } }) => {
-    setSaved(false);
-    setP((cur) => (cur ? { ...cur, [k]: e.target.checked } : cur));
-  };
+  const toggle =
+    (k: 'emailAlerts' | 'whatsappAlerts' | 'telegramAlerts') =>
+    (e: { target: { checked: boolean } }) => {
+      setSaved(false);
+      setP((cur) => (cur ? { ...cur, [k]: e.target.checked } : cur));
+    };
   return (
     <section className="profile">
       <div className="profile-card">
@@ -182,7 +185,15 @@ export function ProfilePage({
               />{' '}
               WhatsApp
             </label>
-            <small>WhatsApp alerts need the one-time connection below.</small>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={p.telegramAlerts !== false}
+                onChange={toggle('telegramAlerts')}
+              />{' '}
+              Telegram
+            </label>
+            <small>WhatsApp and Telegram need the one-time connection below.</small>
             <button
               disabled={busy}
               onClick={() =>
@@ -191,6 +202,7 @@ export function ProfilePage({
                     await saveProfile({
                       emailAlerts: p.emailAlerts,
                       whatsappAlerts: p.whatsappAlerts,
+                      telegramAlerts: p.telegramAlerts !== false,
                     }),
                   );
                   setSaved(true);
@@ -202,6 +214,10 @@ export function ProfilePage({
             {saved && <p role="status">Saved.</p>}
           </fieldset>
           <PushPanel />
+          <fieldset>
+            <legend>Telegram</legend>
+            <TelegramConnect who="self" />
+          </fieldset>
           <WhatsAppPanels />
           <DeleteAccount onDeleted={onDeleted} />
         </>

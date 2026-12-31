@@ -6,6 +6,8 @@ export interface Profile {
   whatsappAlerts: boolean;
   /** Web push to this user's subscribed browsers (1.5). Absent on older profiles = on. */
   pushAlerts?: boolean;
+  /** 3.4: alerts to the linked Telegram chat. Absent = on. */
+  telegramAlerts?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -23,12 +25,15 @@ export function defaultProfile(claims: Claims, nowIso: string): Profile {
     emailAlerts: true,
     whatsappAlerts: false,
     pushAlerts: true,
+    telegramAlerts: true,
     createdAt: nowIso,
     updatedAt: nowIso,
   };
 }
 
-export type ProfileUpdate = Partial<Pick<Profile, 'emailAlerts' | 'whatsappAlerts' | 'pushAlerts'>>;
+const EDITABLE = ['emailAlerts', 'whatsappAlerts', 'pushAlerts', 'telegramAlerts'] as const;
+type Editable = (typeof EDITABLE)[number];
+export type ProfileUpdate = Partial<Pick<Profile, Editable>>;
 
 /** Only the channel preferences are editable; anything else is rejected, not ignored. */
 export function parseProfileUpdate(
@@ -38,10 +43,10 @@ export function parseProfileUpdate(
     return { ok: false, error: 'Body must be a JSON object' };
   const value: ProfileUpdate = {};
   for (const [k, v] of Object.entries(body)) {
-    if (k !== 'emailAlerts' && k !== 'whatsappAlerts' && k !== 'pushAlerts')
+    if (!(EDITABLE as readonly string[]).includes(k))
       return { ok: false, error: `Unknown field: ${k}` };
     if (typeof v !== 'boolean') return { ok: false, error: `${k} must be true or false` };
-    value[k] = v;
+    value[k as Editable] = v;
   }
   if (Object.keys(value).length === 0) return { ok: false, error: 'Nothing to update' };
   return { ok: true, value };

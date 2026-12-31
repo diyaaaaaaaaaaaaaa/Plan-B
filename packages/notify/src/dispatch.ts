@@ -1,8 +1,9 @@
-import { Keys, type AlertEvent, type Channel, type NotifyRecord } from '@fogmode/core';
+import { Keys, type AlertEvent, type NotifyChannel, type NotifyRecord } from '@fogmode/core';
 import {
   emailDecision,
   needsEmailFallback,
   targets,
+  telegramDecision,
   travellerSub,
   whatsappDecision,
   type NotifyProfile,
@@ -23,6 +24,8 @@ export interface NotifyDeps {
   optOutUrl(sub: string, role: Target['role']): Promise<string>;
   /** Hindi voice note for this alert (made once, shared by both notifiers); null when none applies. */
   voiceNote?(e: AlertEvent): Promise<{ ogg: string; mp3: string } | null>;
+  /** 3.1: true if SES reported this address as a permanent bounce or a complaint. */
+  isSuppressed?(email: string): Promise<boolean>;
 }
 
 /** A voice note must never block or break an alert. */
@@ -51,12 +54,12 @@ export interface NotifyConfig {
   joinPhrase: string;
 }
 
-const key = (e: AlertEvent, channel: Channel, role: Target['role']) =>
+const key = (e: AlertEvent, channel: NotifyChannel, role: Target['role']) =>
   Keys.notify(e.journeyId, e.createdAt, channel, role);
 
 function record(
   e: AlertEvent,
-  channel: Channel,
+  channel: NotifyChannel,
   t: Target,
   status: NotifyRecord['status'],
   extra: Partial<NotifyRecord> = {},
@@ -81,6 +84,9 @@ async function sendEmailTo(
   voice = false,
 ) {
   const traveller = e.recipients.find((r) => r.role === 'traveller');
+  // 3.1: never send to an address that bounced or complained; it hurts deliverability for everyone.
+  if (await deps.isSuppressed?.(t.email!))
+    return record(e, 'email', t, 'skipped', { skipReason: 'suppressed' });
   const optOutUrl = sub ? await deps.optOutUrl(sub, t.role) : undefined;
   const r = renderAlert(e, {
     role: t.role,
@@ -198,6 +204,66 @@ export async function notifyWhatsApp(
       await deps.putRecord(ek, er);
       out.push(er);
     }
+  }
+  return out;
+}
+
+// ---- Telegram (3.2) ---------------------------------------------------------------------------
+
+/** One tap-to-choose button per Plan B option shown in the message ("1", "2", "3"). */
+export interface TelegramButton {
+  text: string;
+  data: string;
+}
+
+export interface TelegramDeps extends Omit<NotifyDeps, 'sendEmail' | 'optOutUrl'> {
+  sendTelegram(chatId: string, text: string, buttons: TelegramButton[]): Promise<string>;
+}
+
+/** Callback data for a "choose option n" button; parsed by the Telegram webhook. */
+export const chooseData = (n: number) => `choose:${n}`;
+
+/**
+ * Sends the alert to every linked, opted-in Telegram chat (traveller and family contact).
+ * Telegram is an extra channel: email and WhatsApp keep their own rules, so there is no fallback here.
+ */
+export async function notifyTelegram(e: AlertEvent, deps: TelegramDeps): Promise<NotifyRecord[]> {
+  if (e.kind === 'WINDOW_REMINDER') return []; // about the WhatsApp window only
+  const sub = travellerSub(e);
+  const profile = sub ? await deps.getProfile(sub) : undefined;
+  const traveller = e.recipients.find((r) => r.role === 'traveller');
+  const options =
+    e.kind !== 'ALTERNATIVE_CHOSEN' && e.planB?.options.length
+      ? Math.min(3, e.planB.options.length)
+      : 0;
+  const out: NotifyRecord[] = [];
+  for (const t of targets(e, profile)) {
+    const k = key(e, 'telegram', t.role);
+    if (await deps.hasRecord(k)) continue;
+    const d = telegramDecision(t);
+    let rec: NotifyRecord;
+    if (d.send) {
+      const r = renderAlert(e, { role: t.role, travellerName: traveller?.name });
+      // Only the traveller chooses; the family contact gets the same text without buttons.
+      const buttons =
+        t.role === 'traveller'
+          ? Array.from({ length: options }, (_, i) => ({
+              text: `Take option ${i + 1}`,
+              data: chooseData(i + 1),
+            }))
+          : [];
+      try {
+        rec = record(e, 'telegram', t, 'sent', {
+          providerMessageId: await deps.sendTelegram(t.telegram!.chatId, r.short, buttons),
+        });
+      } catch (err) {
+        rec = record(e, 'telegram', t, 'failed', { error: (err as Error).message.slice(0, 300) });
+      }
+    } else {
+      rec = record(e, 'telegram', t, 'skipped', { skipReason: d.reason });
+    }
+    await deps.putRecord(k, rec);
+    out.push(rec);
   }
   return out;
 }

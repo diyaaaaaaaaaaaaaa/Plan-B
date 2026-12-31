@@ -1,0 +1,12 @@
+{
+  "name": "@fogmode/svc-ses-feedback",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.0.0",
+    "@aws-sdk/lib-dynamodb": "^3.0.0",
+    "@fogmode/core": "*",
+    "@fogmode/notify": "*"
+  }
+}

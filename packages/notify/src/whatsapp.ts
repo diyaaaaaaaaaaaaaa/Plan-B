@@ -8,12 +8,30 @@ export interface WhatsAppChannel {
   lastInboundAt?: string;
 }
 
+/** A linked Telegram chat (3.2), on the profile (traveller) and on familyContact. */
+export interface TelegramChannel {
+  chatId: string;
+  linkedAt: string;
+  /** Off after STOP in the chat; back on after ON. */
+  optedIn: boolean;
+  username?: string;
+}
+
+/** 3.4: which channels the family contact gets alerts on. Absent or undefined = on. */
+export interface FamilyChannels {
+  email?: boolean;
+  whatsapp?: boolean;
+  telegram?: boolean;
+}
+
 /** Family contact as stored on the profile (core's FamilyContact is the per-journey copy). */
 export interface ProfileFamilyContact {
   name: string;
   phone?: string;
   email?: string;
   whatsapp?: WhatsAppChannel;
+  telegram?: TelegramChannel;
+  channels?: FamilyChannels;
 }
 
 export type Who = 'self' | 'family';

@@ -7,10 +7,13 @@ import {
   requestOptin,
   saveFamily,
   type Channel,
+  type Family,
+  type FamilyChannels,
   type OptinCode,
   type WhatsAppState,
   type Who,
 } from './api';
+import { TelegramConnect } from './Telegram';
 
 const time = (iso: string) =>
   new Date(iso).toLocaleString('en-IN', {
@@ -208,6 +211,49 @@ function FamilyForm({
   );
 }
 
+/** 3.4: switch each of the family contact's channels on or off (saved straight away). */
+function FamilyChannelsEditor({
+  fam,
+  run,
+  busy,
+  reload,
+}: {
+  fam: Family;
+  run: (fn: () => Promise<void>) => Promise<void>;
+  busy: boolean;
+  reload: () => Promise<void>;
+}) {
+  const on = (k: keyof FamilyChannels) => fam.channels?.[k] !== false;
+  const toggle = (k: keyof FamilyChannels) => (e: { target: { checked: boolean } }) =>
+    run(async () => {
+      await saveFamily({
+        name: fam.name,
+        phone: fam.phone ?? '',
+        email: fam.email ?? '',
+        channels: { ...fam.channels, [k]: e.target.checked },
+      });
+      await reload();
+    });
+  const items: { k: keyof FamilyChannels; label: string; show: boolean }[] = [
+    { k: 'email', label: 'Email', show: Boolean(fam.email) },
+    { k: 'whatsapp', label: 'WhatsApp', show: Boolean(fam.phone) },
+    { k: 'telegram', label: 'Telegram', show: true },
+  ];
+  return (
+    <div className="fam-channels">
+      <span className="small muted">Send {fam.name} alerts by</span>
+      {items
+        .filter((i) => i.show)
+        .map((i) => (
+          <label key={i.k} className="check">
+            <input type="checkbox" checked={on(i.k)} disabled={busy} onChange={toggle(i.k)} />{' '}
+            {i.label}
+          </label>
+        ))}
+    </div>
+  );
+}
+
 export function WhatsAppPanels() {
   const [state, setState] = useState<WhatsAppState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -277,7 +323,8 @@ export function WhatsAppPanels() {
                 Remove
               </button>
             </p>
-            {fam.phone && (
+            <FamilyChannelsEditor fam={fam} run={run} busy={busy} reload={reload} />
+            {fam.phone && fam.channels?.whatsapp !== false && (
               <Connect
                 who="family"
                 state={state}
@@ -288,6 +335,7 @@ export function WhatsAppPanels() {
                 reload={reload}
               />
             )}
+            {fam.channels?.telegram !== false && <TelegramConnect who="family" name={fam.name} />}
           </>
         )}
       </fieldset>

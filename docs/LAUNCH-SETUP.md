@@ -85,3 +85,57 @@ The landing page isn't in this repo. Point its `APP_URL` at the Vercel URL, or t
 
 Have someone review `/privacy` and `/terms` (`web/src/Legal.tsx`). They are plain-language first drafts for the beta,
 not legal advice.
+
+## 10. Phase 3: alerts at about ₹0
+
+Everything below is optional and off until you do it; nothing changes for users before that.
+
+### 3.1 Email for everyone (SES)
+
+1. Buy the domain (step 6). Deploy with `EmailDomain=yourdomain.in`, then add the three CNAMEs from the stack outputs
+   `DkimRecord1..3` at your DNS provider. SES shows the domain as verified within about an hour.
+2. Set `SesSenderEmail` to an address on that domain (e.g. `alerts@yourdomain.in`) and redeploy.
+3. SES console (ap-south-1) → **Account dashboard** → **Request production access**. Use case: transactional alerts
+   for users who signed up; bounces and complaints are handled automatically (configuration set
+   `fogmode-<stage>`). AWS usually answers within a day.
+4. Done when an alert reaches an address you never verified.
+
+### 3.2 Telegram bot (free)
+
+1. In Telegram, open **@BotFather** → `/newbot`, pick a name and a username ending in `bot`.
+2. Store the token (never echoed):
+   ```bash
+   read -s TOKEN && aws ssm put-parameter --name /fogmode/dev/telegram/botToken --type SecureString --overwrite --value "$TOKEN" && unset TOKEN
+   ```
+3. Deploy once, then register the webhook with the `TelegramWebhookUrl` output:
+   ```bash
+   AWS_PROFILE=fogmode node scripts/telegram-setup.mjs --prefix /fogmode/dev --webhook https://<api>/telegram/webhook
+   ```
+4. Redeploy with `TelegramBotUsername=<the username it printed>`. Account → **Telegram** → **Connect Telegram**.
+5. Done when an alert arrives in Telegram and tapping "Take option 1" saves the choice.
+
+### 3.3 WhatsApp through Meta (instead of Twilio)
+
+1. business.facebook.com: create the business, then **Business verification** (takes several days; start early).
+2. developers.facebook.com → create an app → add **WhatsApp**. Add and verify the sending number. Note the
+   **Phone number ID**.
+3. Create a **utility** template named `fogmode_alert`, language English. Meta does not allow a variable at the
+   very start or end, so for example: `Fog Mode update: {{1}}. {{2}} Reply here if you need help.` Meta asks for
+   sample values; use a real alert's headline and details. Wait for approval.
+4. Store the secrets (each never echoed; the access token should be a **System User** permanent token):
+   ```bash
+   read -s V && aws ssm put-parameter --name /fogmode/dev/meta/accessToken --type SecureString --overwrite --value "$V" && unset V
+   read -s V && aws ssm put-parameter --name /fogmode/dev/meta/appSecret --type SecureString --overwrite --value "$V" && unset V
+   read -s V && aws ssm put-parameter --name /fogmode/dev/meta/verifyToken --type SecureString --overwrite --value "$V" && unset V
+   ```
+   The verify token is any random string you choose; you type the same one in the Meta dashboard.
+5. Meta app → WhatsApp → **Configuration** → Webhook: callback URL = the `MetaWebhookUrl` output, verify token =
+   the one above; subscribe to **messages**.
+6. Deploy with `WhatsAppProvider=meta MetaPhoneNumberId=<id>`. To go back to Twilio, deploy with
+   `WhatsAppProvider=twilio`; nothing else changes.
+7. Done when a template alert reaches a number that never joined the Twilio sandbox, and replying `1` works.
+
+### 3.4 Channel preferences
+
+Nothing to set up. Account → Journey alerts has Email / WhatsApp / Telegram, and the family contact has its own
+switches.
